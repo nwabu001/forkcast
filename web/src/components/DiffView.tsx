@@ -32,15 +32,15 @@ export function DiffView({ diff, empty = 'No changes.' }: { diff: string | null;
             <span className="font-mono truncate min-w-0">{f.path}</span>
             <span className="shrink-0 font-mono tnum"><span className="text-green">+{f.adds}</span> <span className="text-ember">−{f.dels}</span>{f.status !== 'modified' && <span className="ml-2 text-muted">{f.status}</span>}</span>
           </div>
-          <div className="overflow-x-auto scroll-thin">
+          <div className="overflow-x-auto scroll-thin" tabIndex={0} role="region" aria-label={`Changes in ${f.path}`}>
             <table className="w-full font-mono text-[12px] leading-[1.6] border-collapse">
               <tbody>
                 {f.lines.map((l, i) => l.kind === 'hunk' ? (
                   <tr key={i}><td colSpan={3} className="px-3 py-0.5 text-muted bg-surface-2/60 select-none">{l.text}</td></tr>
                 ) : (
                   <tr key={i} style={{ background: l.kind === 'add' ? 'var(--diff-add)' : l.kind === 'del' ? 'var(--diff-del)' : undefined }}>
-                    <td className="w-10 text-right pr-2 pl-2 text-muted/70 select-none tnum align-top">{l.a ?? ''}</td>
-                    <td className="w-10 text-right pr-2 text-muted/70 select-none tnum align-top">{l.b ?? ''}</td>
+                    <td className="w-10 text-right pr-2 pl-2 text-muted select-none tnum align-top">{l.a ?? ''}</td>
+                    <td className="w-10 text-right pr-2 text-muted select-none tnum align-top">{l.b ?? ''}</td>
                     <td className="pl-2 pr-4 whitespace-pre align-top">
                       <span className={`select-none inline-block w-3 ${l.kind === 'add' ? 'text-green' : l.kind === 'del' ? 'text-ember' : 'text-transparent'}`}>{l.kind === 'add' ? '+' : l.kind === 'del' ? '−' : ' '}</span>{l.text}
                     </td>

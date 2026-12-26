@@ -203,7 +203,7 @@ function FailurePanel({ detail }: { detail: RunDetail }) {
         <div className="min-w-0 flex-1">
           <p className="font-semibold">{detail.detail ?? 'The forecast stopped'}</p>
           <p className="text-text-2 mt-1 text-[13.5px] break-words">{detail.error}</p>
-          {detail.reproOutput && <details className="mt-3"><summary className="cursor-pointer text-[13px] text-muted">Output</summary><pre className="mt-2 max-h-72 overflow-auto scroll-thin rounded-lg bg-surface-2 border border-line p-3 font-mono text-[12px] whitespace-pre-wrap">{detail.reproOutput}</pre></details>}
+          {detail.reproOutput && <details className="mt-3"><summary className="cursor-pointer text-[13px] text-muted">Output</summary><pre tabIndex={0} className="mt-2 max-h-72 overflow-auto scroll-thin rounded-lg bg-surface-2 border border-line p-3 font-mono text-[12px] whitespace-pre-wrap">{detail.reproOutput}</pre></details>}
         </div>
       </div>
     </Card>
@@ -270,7 +270,7 @@ function FutureDetail({ f, code }: { f: FutureView & { actions: Activity[] }; co
         </ol>
       )}
       {tab === 'diff' && (code ? <DiffView diff={f.diff} empty="This future made no change yet." /> : <p className="text-muted text-[13px]">The code is private, so the diff isn't shown on the share page.</p>)}
-      {tab === 'tests' && (code ? (f.testOutput ? <pre className="max-h-[60vh] overflow-auto scroll-thin rounded-lg bg-surface-2 border border-line p-3 font-mono text-[12px] whitespace-pre-wrap">{f.testOutput}</pre> : <p className="text-muted text-[13px]">Tests run once the future finishes.</p>) : <p className="text-muted text-[13px]">Private repository.</p>)}
+      {tab === 'tests' && (code ? (f.testOutput ? <pre tabIndex={0} className="max-h-[60vh] overflow-auto scroll-thin rounded-lg bg-surface-2 border border-line p-3 font-mono text-[12px] whitespace-pre-wrap">{f.testOutput}</pre> : <p className="text-muted text-[13px]">Tests run once the future finishes.</p>) : <p className="text-muted text-[13px]">Private repository.</p>)}
     </div>
   );
 }
@@ -325,7 +325,7 @@ function ResultPanel({ detail, futures, winner, names, share, reload }: { detail
               <EvidenceTile ok={Boolean(winner.testsOk)} title="No new failures" body={`${winner.testsPassed ?? '–'} passed, ${winner.testsFailed ?? '–'} failed${detail.baseline?.failed ? ` (${detail.baseline.failed} failed before)` : ''}`} />
               <EvidenceTile ok={!winner.disqualified} title="Tests left intact" body="No skipped, deleted or rewritten tests" />
             </div>
-            {winner.testOutput ? <pre className="max-h-80 overflow-auto scroll-thin rounded-lg bg-surface-2 border border-line p-3 font-mono text-[12px] whitespace-pre-wrap">{winner.testOutput}</pre> : <p className="text-muted">Test output is hidden for private repositories.</p>}
+            {winner.testOutput ? <pre tabIndex={0} className="max-h-80 overflow-auto scroll-thin rounded-lg bg-surface-2 border border-line p-3 font-mono text-[12px] whitespace-pre-wrap">{winner.testOutput}</pre> : <p className="text-muted">Test output is hidden for private repositories.</p>}
           </div>
         )}
         {tab === 'report' && (detail.report ? <Markdown source={detail.report} /> : <p className="text-muted text-[13px]">The report is hidden for private repositories.</p>)}
@@ -382,7 +382,7 @@ function ActivityFeed({ activity, names, merged, live }: { activity: Activity[];
         <h2 className="font-semibold flex items-center gap-2"><IconTerminal size={16} />Activity</h2>
         {items.length > 14 && <Button size="sm" variant="ghost" onClick={() => setAll((v) => !v)} icon={<IconRefresh size={13} />}>{all ? 'Show recent' : `Show all ${items.length}`}</Button>}
       </div>
-      <ol ref={ref} className="max-h-80 overflow-auto scroll-thin px-5 py-3 space-y-1.5 font-mono text-[12px]" aria-live={live ? 'polite' : 'off'}>
+      <ol ref={ref} tabIndex={0} aria-label="Activity log" className="max-h-80 overflow-auto scroll-thin px-5 py-3 space-y-1.5 font-mono text-[12px]" aria-live={live ? 'polite' : 'off'}>
         {shown.length === 0 && <li className="text-muted font-sans text-[13px]">Waiting for the first step…</li>}
         {shown.map((a) => (
           <li key={a.id} className="flex gap-3 min-w-0">
