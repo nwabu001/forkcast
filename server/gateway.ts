@@ -88,7 +88,7 @@ export class DirectGateway implements Gateway {
     };
   }
   async list(): Promise<Connection[]> {
-    return Object.entries(this.table()).map(([provider, v]) => ({ provider, baseUrl: v?.base ?? '', configured: Boolean(v) }));
+    return Object.entries(this.table()).map(([provider, v]) => ({ provider, baseUrl: v?.base ?? '', configured: provider === 'github' ? Boolean(this.cfg.githubToken) : Boolean(v) }));
   }
   async base(provider: string) { return this.table()[provider]?.base; }
   async fetch(provider: string, p: string, init: RequestInit & { signal?: AbortSignal } = {}): Promise<Response> {

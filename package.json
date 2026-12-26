@@ -5,7 +5,9 @@
   "license": "MIT",
   "type": "module",
   "private": true,
-  "engines": { "node": ">=22.18" },
+  "engines": {
+    "node": ">=22.18"
+  },
   "scripts": {
     "dev": "node --watch server/index.ts",
     "dev:web": "vite --config web/vite.config.ts",
@@ -21,6 +23,8 @@
     "hono": "^4.6.14"
   },
   "devDependencies": {
+    "@fontsource-variable/inter": "^6.0.0",
+    "@fontsource/jetbrains-mono": "^6.0.0",
     "@tailwindcss/vite": "^4.0.0",
     "@types/node": "^22.10.2",
     "@types/react": "^18.3.12",

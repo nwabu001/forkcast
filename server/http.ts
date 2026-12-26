@@ -24,6 +24,7 @@ const CONNECTOR_PURPOSE: Record<string, { label: string; purpose: string; requir
 function errorResponse(c: Context, e: unknown) {
   if (e instanceof UserError) return c.json({ error: e.message }, 400);
   if (e instanceof ConnectorMissingError) return c.json({ error: e.message, provider: e.provider }, 424);
+  if (e instanceof HttpError && (e.status === 401 || e.status === 403) && /GitHub/.test(e.message)) return c.json({ error: 'GitHub refused the request. Check that the GitHub connector is set up and can reach this repository.', provider: 'github' }, 424);
   if (e instanceof HttpError) return c.json({ error: e.status === 404 ? 'GitHub could not find that repository or issue, or the connector has no access to it.' : e.message }, e.status === 404 ? 404 : 502);
   console.error(e);
   return c.json({ error: (e as Error).message ?? 'Something went wrong.' }, 500);
@@ -233,7 +234,10 @@ export function adminApp(app: App, watcher?: Watcher) {
     return c.json(app.db.prepare('SELECT * FROM repos WHERE id = ?').get(Number(c.req.param('id'))));
   });
 
-  h.get('/api/github/repos', async (c) => c.json(await app.github.myRepos()));
+  h.get('/api/github/repos', async (c) => {
+    try { return c.json({ connected: true, repos: await app.github.myRepos() }); }
+    catch (e) { return c.json({ connected: false, error: (e as Error).message, repos: [] }); }
+  });
   h.get('/api/github/issues', async (c) => c.json(await app.github.issues(String(c.req.query('repo') ?? ''))));
 
   h.get('/api/strategies', (c) => c.json(app.engine.strategies()));
@@ -268,7 +272,10 @@ export function adminApp(app: App, watcher?: Watcher) {
       let configured = Boolean(hit?.configured);
       if (p === 'sprites-api' && app.driver.kind === 'local') configured = true;
       if (p === 'anthropic' && app.model.simulated) configured = true;
-      return { provider: p, ...CONNECTOR_PURPOSE[p], configured, setupUrl: hit?.setupUrl ?? null, note: p === 'sprites-api' && app.driver.kind === 'local' ? 'Local mode: folders stand in for Sprites.' : p === 'anthropic' && app.model.simulated ? 'Simulated model in use.' : null };
+      const note = p === 'sprites-api' && app.driver.kind === 'local' ? 'Local mode: folders stand in for Sprites.'
+        : p === 'anthropic' && app.model.simulated ? 'Simulated model in use.'
+        : p === 'github' && !configured && app.cfg.driver === 'local' ? 'Local mode without GITHUB_TOKEN: public repositories can be read, but no pull requests can be opened.' : null;
+      return { provider: p, ...CONNECTOR_PURPOSE[p], configured, setupUrl: hit?.setupUrl ?? null, note };
     });
     const others = list.ok ? list.l.filter((x) => x.configured && !rows.some((r) => r.provider === x.provider || r.provider === x.name)).map((x) => ({ provider: x.provider, label: x.name ?? x.provider })) : [];
     return c.json({ gateway: list.ok ? 'ok' : 'unreachable', gatewayError: list.ok ? null : list.error, viaGateway: app.cfg.driver === 'sprites', rows, others });
