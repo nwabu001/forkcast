@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>Forkcast · pitch deck</title>
+<style>
+  @page { size: 1920px 1080px; margin: 0; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #050910; font-family: "Inter", "Inter Display", ui-sans-serif, system-ui, sans-serif; color: #EDF1F7; }
+  .slide { width: 1920px; height: 1080px; position: relative; overflow: hidden; page-break-after: always; padding: 110px 130px;
+    background: radial-gradient(circle at 82% 8%, #14304A 0%, #0B1220 58%); }
+  .slide::after { content: ""; position: absolute; inset: 0; background-image: linear-gradient(#1E2A40 1px, transparent 1px), linear-gradient(90deg, #1E2A40 1px, transparent 1px); background-size: 48px 48px; opacity: .25; pointer-events: none; }
+  .k { position: relative; z-index: 1; }
+  .eyebrow { color: #3EE3A0; font-size: 26px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; }
+  h1 { font-size: 92px; line-height: 1.04; letter-spacing: -.035em; margin: 22px 0 0; font-weight: 650; }
+  h2 { font-size: 68px; line-height: 1.08; letter-spacing: -.03em; margin: 18px 0 0; font-weight: 650; max-width: 1500px; }
+  p.lead { font-size: 36px; line-height: 1.4; color: #C2CBD8; margin: 34px 0 0; max-width: 1400px; }
+  .g { color: #3EE3A0; } .r { color: #F2685B; } .m { color: #8B98AD; }
+  .foot { position: absolute; left: 130px; right: 130px; bottom: 56px; display: flex; justify-content: space-between; color: #8B98AD; font-size: 22px; z-index: 1; }
+  .shot { border-radius: 18px; border: 1px solid #2A3953; box-shadow: 0 40px 120px -30px rgba(0,0,0,.8), 0 0 0 1px rgba(255,255,255,.03); display: block; }
+  .row { display: flex; gap: 40px; margin-top: 70px; }
+  .box { flex: 1; background: rgba(17,26,43,.85); border: 1px solid #1E2A40; border-radius: 20px; padding: 36px 38px; }
+  .box h3 { font-size: 34px; margin: 14px 0 10px; letter-spacing: -.02em; }
+  .box p { font-size: 26px; line-height: 1.45; color: #C2CBD8; margin: 0; }
+  .num { font-size: 26px; font-weight: 700; color: #04150E; background: #20C285; width: 50px; height: 50px; border-radius: 50%; display: grid; place-items: center; }
+  .big { font-size: 170px; font-weight: 700; letter-spacing: -.05em; line-height: 1; }
+  .flow { display: flex; align-items: center; gap: 14px; margin-top: 64px; font-size: 25px; font-weight: 600; }
+  .flow span.step { background: rgba(17,26,43,.9); border: 1px solid #2A3953; border-radius: 999px; padding: 15px 24px; white-space: nowrap; }
+  .flow span.arrow { color: #4A5568; font-size: 28px; }
+  .chip { display: inline-block; border: 1px solid #2A3953; border-radius: 999px; padding: 10px 22px; margin: 0 12px 14px 0; font-size: 26px; color: #C2CBD8; background: rgba(17,26,43,.8); }
+</style>
+</head>
+<body>
+
+<section class="slide"><div class="k">
+  <img src="../brand/forkcast-lockup-dark.svg" style="height:130px" alt="Forkcast" />
+  <h1 style="margin-top:120px">Every bug, fixed in<br/><span class="g">parallel futures.</span></h1>
+  <p class="lead">Forkcast forks a Fly.io Sprite into five futures that race to fix a bug against the real tests, then opens a pull request with the one that passes.</p>
+</div><div class="foot"><span>Fly.io Hack-mas 2026</span><span>Built on Sprites + Sprites connectors</span></div></section>
+
+<section class="slide"><div class="k">
+  <div class="eyebrow">The problem</div>
+  <h2>Coding agents get <span class="r">one shot</span> at a bug, and you find out it was wrong in review.</h2>
+  <div class="row">
+    <div class="box"><h3>One context, one guess</h3><p>An agent picks the first plausible fix. If that guess is wrong, a person has to notice, retry and compare by hand.</p></div>
+    <div class="box"><h3>Claims, not proof</h3><p>"Tests pass" is often the agent's word. Some "fixes" quietly skip or rewrite the failing test.</p></div>
+    <div class="box"><h3>Keys on the box</h3><p>Real environments usually mean putting model keys and repo tokens on the agent's machine.</p></div>
+  </div>
+</div><div class="foot"><span>forkcast</span><span>2</span></div></section>
+
+<section class="slide" style="padding-top:90px"><div class="k">
+  <div class="eyebrow">The solution</div>
+  <h2 style="font-size:56px">Reproduce once. Checkpoint. Fork five futures. Merge the one that passes.</h2>
+  <img class="shot" src="../qa/screenshots/done-desktop-dark.png" style="width:1660px;margin-top:46px;object-fit:cover;object-position:top;height:680px" alt="Forkcast forecast view" />
+</div></section>
+
+<section class="slide"><div class="k">
+  <div class="eyebrow">How it works</div>
+  <h2>Built on what only Sprites can do.</h2>
+  <div class="flow"><span class="step">Reproduce on a Sprite</span><span class="arrow">→</span><span class="step">Checkpoint in ~1 s</span><span class="arrow">→</span><span class="step">Fork × 5</span><span class="arrow">→</span><span class="step">Race real tests</span><span class="arrow">→</span><span class="step">Judge</span><span class="arrow">→</span><span class="step g">Pull request</span></div>
+  <div class="row" style="margin-top:60px">
+    <div class="box"><div class="num">1</div><h3>Five strategies</h3><p>Minimal patch, root cause, test first, defensive, fresh eyes. Futures don't all make the same mistake.</p></div>
+    <div class="box"><div class="num">2</div><h3>Evidence first</h3><p>60 points come from commands run in each future. Skipped or rewritten tests disqualify. A code review adds up to 40.</p></div>
+    <div class="box"><div class="num">3</div><h3>Zero keys on Sprites</h3><p>Anthropic, GitHub, Box and the Sprites API itself go through connectors. Futures have no credentials and no open network.</p></div>
+  </div>
+</div><div class="foot"><span>forkcast</span><span>4</span></div></section>
+
+<section class="slide"><div class="k">
+  <div class="eyebrow">Who uses it</div>
+  <h2>For anyone with a backlog of reproducible bugs.</h2>
+  <div class="row">
+    <div class="box"><h3>Maintainers</h3><p>Label an issue <b class="g">forkcast</b>. A pull request arrives with the test output that proves it.</p></div>
+    <div class="box"><h3>On-call engineers</h3><p>Paste a failing command. Get ranked fixes in minutes, while you keep firefighting.</p></div>
+    <div class="box"><h3>Reviewers</h3><p>The Forecast report shows every alternative and why it lost, so an AI-written PR is reviewable.</p></div>
+  </div>
+  <p class="lead" style="font-size:30px;margin-top:60px">On the demo repository: <b class="g">3 of 5</b> futures passed, one was disqualified for skipping a test, and the judge picked the fix that removes the cause, not the symptom.</p>
+</div><div class="foot"><span>forkcast</span><span>5</span></div></section>
+
+<section class="slide"><div class="k">
+  <div class="eyebrow">What's next</div>
+  <h2>From one bug to the whole backlog.</h2>
+  <div style="margin-top:56px">
+    <span class="chip">Fix memory with Pinecone</span><span class="chip">Say the bug with Deepgram</span><span class="chip">Team sign-in with WorkOS</span><span class="chip">GitLab and Buildkite</span><span class="chip">Flaky-test hunts across forks</span><span class="chip">Security patch sweeps</span>
+  </div>
+  <div style="margin-top:110px;display:flex;align-items:center;gap:40px">
+    <img src="../brand/forkcast-mark-dark.svg" style="height:150px" alt="" />
+    <div><div style="font-size:60px;font-weight:650;letter-spacing:-.03em">Merge the one that passes.</div><div class="m" style="font-size:30px;margin-top:12px">github.com/YOUR-USERNAME/forkcast · #Hackmas · @flydotio</div></div>
+  </div>
+</div></section>
+
+</body>
+</html>

@@ -101,32 +101,25 @@ Loop limits per future: max tool calls (default 40), max tokens (default 300k), 
 ## Local mode (for development and tests without Fly)
 `FORKCAST_DRIVER=local` swaps the Sprites driver for one that uses temp directories (`cp -a` as "fork", tarball as "checkpoint", child_process as "exec"), and `FORKCAST_MODEL=mock` uses scripted model replies. The whole lifecycle runs on a laptop and in CI. `FORKCAST_DRIVER=sprites` is production.
 
-## Repository layout (to be written from Dec 26)
+## Repository layout (as built, Dec 26)
 ```
-forkcast/
-  README.md  HANDOVER.md  PITCH.md  LICENSE (MIT)  package.json  tsconfig.json  .env.example
-  docs/                 this folder
-  brand/                logo files
-  server/
-    index.ts            Hono app, static web, SSE
-    config.ts
-    db.ts  migrations/
-    gateway.ts          /v1/gateway/list discovery + fetch helper
-    sprites/driver.ts   interface; sprites/remote.ts (via connector); sprites/local.ts
-    github.ts           issues, tarball, git data API, PRs
-    model/anthropic.ts  messages + tool use + caching; model/mock.ts
-    agent/loop.ts  agent/tools.ts  agent/prompts.ts  agent/strategies.ts
-    pipeline/prepare.ts reproduce.ts fork.ts race.ts verify.ts judge.ts ship.ts cleanup.ts
-    pipeline/runner.ts  (state machine, budgets, kill switch)
-    report.ts           Forecast report markdown
-    watcher.ts          label poller (run by Automation or interval)
-    cli.ts              `forkcast run owner/repo#123`
-  web/                  Vite + React + TypeScript + Tailwind + Radix + Framer Motion
-    src/pages/          Overview, Forecast, NewForecast, Repos, Strategies, Connectors, Settings, Share
-    src/components/     Timeline (branch animation), FutureLane, Scorecard, DiffView, Logo …
-  sprite/
-    setup.sh            run once inside the orchestrator Sprite
-    automation.md       how to schedule the watcher
-  test/                 unit + e2e (local driver + mock model) + fixture repos
-  demo/                 seeded-bug demo repo source (pushed as its own public repo)
+server/
+  index.ts            entry point; FORKCAST_ROLE=all|engine|share
+  app.ts config.ts db.ts bus.ts settings.ts util.ts watcher.ts cli.ts
+  http.ts             admin API + SSE, public share service, static dashboard, OG tags
+  engine.ts           the forecast pipeline (prepare, reproduce, checkpoint, fork, race, verify, judge, ship, cleanup)
+  gateway.ts          Sprites connector discovery (/v1/gateway/list) and fetch; DirectGateway for local development
+  sprites/            driver.ts (interface), local.ts (folders), remote.ts (Sprites REST API 2026-12-01)
+  agent/              tools.ts, prompts.ts, strategies.ts
+  pipeline/           prepare.ts (unpack, toolchain, repo map), evidence.ts (test parsing, anti-cheat, scoring), report.ts
+  integrations/       github.ts, box.ts
+  model/              anthropic.ts, mock.ts + mock-scripts.ts (tests only), types.ts
+web/src/              React dashboard: pages/, components/, lib/
+demo/forkcast-demo-shop   sample repository with three seeded bugs
+sprite/               setup.sh, spike.sh
+test/                 Vitest: engine e2e, http, evidence, units, remote driver
+qa/                   test-gate results and screenshots; qa/tools scripts
+deck/ media/          slides (PDF + PNG) and the demo video draft
 ```
+
+Differences from the plan: no Hono/React Router split by package (one package); SQLite is Node's built-in `node:sqlite`; the dashboard uses CSS animation instead of Framer Motion; the watcher runs inside the engine process (the Sprite is always on) instead of a scheduled Automation.

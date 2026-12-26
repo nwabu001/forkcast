@@ -1,0 +1,40 @@
+{
+  "demoRuns": [
+    {
+      "run": 1,
+      "secondsToWinner": 12.276,
+      "patch": true
+    },
+    {
+      "run": 2,
+      "secondsToWinner": 11.607,
+      "patch": true
+    },
+    {
+      "run": 3,
+      "secondsToWinner": 10.604,
+      "patch": true
+    }
+  ],
+  "axe": {
+    "dark /": [],
+    "dark /new": [],
+    "dark /forecasts/rtmfoj6if": [],
+    "dark /repos": [],
+    "dark /strategies": [],
+    "dark /connectors": [],
+    "dark /settings": [],
+    "light /": [],
+    "light /new": [],
+    "light /forecasts/rtmfoj6if": [],
+    "light /repos": [],
+    "light /strategies": [],
+    "light /connectors": [],
+    "light /settings": []
+  },
+  "errors": [
+    "Failed to load resource: net::ERR_FAILED"
+  ],
+  "keyboardN": true,
+  "networkErrorShown": true
+}

@@ -52,13 +52,13 @@ The dashboard is dark-first (engineers live in dark mode) with a full light them
    - Timeline canvas: the logo drawn big, with N branches; each branch ends in a node showing its strategy name.
    - Lanes (grid of N cards): strategy, model, status, last action ("Running npm test…"), progress bar of tool calls vs budget, tokens, tests passed/failed, diff stat. Click opens a drawer with the live log and diff.
    - Scorecard (after judging): ranked table, deterministic and model scores, reasons, disqualifications.
-   - Winner panel: diff (split/unified toggle), evidence (test output), "Open pull request" (primary) / "View PR" once shipped, "Copy share link".
+   - Winner panel: diff (unified view), evidence (test output), "Open pull request" (primary) / "View PR" once shipped, "Copy share link".
 4. **Repositories** – watched repos with detected commands (editable), golden checkpoint status (age, commit), "Re-prepare".
 5. **Strategies** – cards with name, one-line intent, model, temperature, toggle, edit prompt (monospace editor).
 6. **Connectors** – one row per connector from the gateway list: status dot, what Forkcast uses it for, access policy hint, "Set up" link to Fly dashboard when missing. A banner states "No keys live on any Sprite."
 7. **Settings** – budgets, ship mode, label name, polling interval, public share pages on/off.
 8. **Share page** – read-only replay of a forecast with the animated timeline, scorecard and PR link. OG image per forecast.
-9. **Empty, loading, error states** for every page; skeletons, not spinners. Toasts for actions. Keyboard: `N` new forecast, `⌘K` command menu.
+9. **Empty, loading, error states** for every page; skeletons, not spinners. Toasts for actions. Keyboard: `N` opens a new forecast; drawers close with Escape; every control is reachable with Tab.
 
 ## Copy samples
 - Empty overview: "No forecasts yet. Point Forkcast at a failing test and watch five futures race to fix it."
