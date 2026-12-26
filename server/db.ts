@@ -6,7 +6,7 @@ const MIGRATIONS: string[] = [
   `CREATE TABLE repos (
      id INTEGER PRIMARY KEY, full_name TEXT NOT NULL UNIQUE, source TEXT NOT NULL DEFAULT 'github',
      default_branch TEXT, setup_cmd TEXT, test_cmd TEXT, repro_cmd TEXT, lint_cmd TEXT,
-     watched INTEGER NOT NULL DEFAULT 0, box_folder_id TEXT, created_at TEXT NOT NULL DEFAULT (datetime('now')));
+     watched INTEGER NOT NULL DEFAULT 0, box_folder_id TEXT, private INTEGER NOT NULL DEFAULT 0, description TEXT, created_at TEXT NOT NULL DEFAULT (datetime('now')));
    CREATE TABLE goldens (
      id INTEGER PRIMARY KEY, repo_id INTEGER NOT NULL REFERENCES repos(id), cache_key TEXT NOT NULL, commit_sha TEXT,
      base_sprite TEXT NOT NULL, checkpoint_id TEXT NOT NULL, toolchain TEXT, test_cmd TEXT, baseline_json TEXT,

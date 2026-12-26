@@ -15,7 +15,7 @@ export function sha256(...parts: (string | Uint8Array)[]): string {
 /** Keep the head and tail of long output, so the model sees both the command and the failure. */
 export function clip(text: string, max = 16_000): string {
   if (text.length <= max) return text;
-  const half = Math.floor(max / 2) - 40;
+  const half = Math.max(1, Math.floor((max - 50) / 2));
   return `${text.slice(0, half)}\n\n… ${text.length - half * 2} characters cut …\n\n${text.slice(-half)}`;
 }
 

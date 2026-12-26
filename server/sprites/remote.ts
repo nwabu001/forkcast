@@ -15,9 +15,9 @@ export class RemoteDriver implements SpriteDriver {
   private cfg: Config; private gw: Gateway;
   constructor(cfg: Config, gw: Gateway) { this.cfg = cfg; this.gw = gw; }
 
-  private async call(method: string, p: string, body?: BodyInit, headers: Record<string, string> = {}, timeoutMs = 120_000): Promise<Response> {
+  private async call(method: string, p: string, body?: string | Blob, headers: Record<string, string> = {}, timeoutMs = 120_000): Promise<Response> {
     const h: Record<string, string> = { 'Sprites-Api-Version': this.cfg.apiVersion, ...headers };
-    const init: RequestInit = { method, body, headers: h, signal: AbortSignal.timeout(timeoutMs) };
+    const init = { method, body, headers: h, signal: AbortSignal.timeout(timeoutMs) };
     const prefix = process.env.FORKCAST_SPRITES_PATH_PREFIX ?? '/v1';
     if (this.cfg.spritesToken) {
       h.authorization = `Bearer ${this.cfg.spritesToken}`;

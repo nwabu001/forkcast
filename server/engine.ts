@@ -291,7 +291,7 @@ export class Engine {
       const info = await this.d.github.repo(repo.full_name);
       defaultBranch = info.defaultBranch;
       sha = await this.d.github.headSha(repo.full_name, defaultBranch);
-      this.d.db.prepare('UPDATE repos SET default_branch = ? WHERE id = ?').run(defaultBranch, repo.id);
+      this.d.db.prepare('UPDATE repos SET default_branch = ?, private = ?, description = ? WHERE id = ?').run(defaultBranch, info.private ? 1 : 0, info.description ?? null, repo.id);
     }
     this.setRun(runId, { commit_sha: sha });
     const key = sha256(repo.full_name, sha, repo.setup_cmd ?? '', this.d.driver.kind);
