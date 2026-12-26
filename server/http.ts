@@ -68,18 +68,18 @@ function runDetail(app: App, r: RunRow, opts: { code: boolean; share: boolean })
 function events(app: App, c: Context, runId: string) {
   const after = Number(c.req.query('after') ?? c.req.header('last-event-id') ?? 0);
   return streamSSE(c, async (stream) => {
-    let closed = false;
+    let closed = false; let last = after; let idle = 0;
     stream.onAbort(() => { closed = true; });
-    for (const ev of app.bus.history(runId, after)) await stream.writeSSE({ id: String(ev.id), event: 'run', data: JSON.stringify(ev) });
-    const queue: string[] = [];
     let wake: (() => void) | null = null;
-    const off = app.bus.on(runId, (ev) => { queue.push(JSON.stringify(ev)); wake?.(); });
+    const off = app.bus.on(runId, () => wake?.());
     try {
+      // Events are read from the database, so a separate share process sees the same stream as the engine.
       while (!closed) {
-        if (!queue.length) await Promise.race([new Promise<void>((r) => { wake = r; }), stream.sleep(15_000)]);
+        const batch = app.bus.history(runId, last);
+        for (const ev of batch) { await stream.writeSSE({ id: String(ev.id), event: 'run', data: JSON.stringify(ev) }); last = ev.id; }
+        if (batch.length) idle = 0; else if (++idle % 15 === 0) await stream.writeSSE({ event: 'ping', data: '{}' });
+        await Promise.race([new Promise<void>((r) => { wake = r; }), stream.sleep(1000)]);
         wake = null;
-        if (!queue.length) { await stream.writeSSE({ event: 'ping', data: '{}' }); continue; }
-        while (queue.length) { const d = queue.shift()!; await stream.writeSSE({ id: String(JSON.parse(d).id), event: 'run', data: d }); }
       }
     } finally { off(); }
   });
