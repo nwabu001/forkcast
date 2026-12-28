@@ -32,7 +32,7 @@ export interface Config {
 
 const DEFAULT_MODEL: Record<ModelKind, string> = {
   openrouter: 'nvidia/nemotron-3.5-lightning:free',
-  gemini: 'gemini-3.6-flash',
+  gemini: 'gemini-3.5-flash-lite',
   anthropic: 'claude-sonnet-5-6',
   mock: 'simulated',
 };
