@@ -63,7 +63,7 @@ export function Pill({ tone = 'neutral', children, dot, pulse, className = '' }:
 export function statusTone(s: string): Tone {
   if (['ready', 'shipped', 'passed', 'winner'].includes(s)) return 'green';
   if (['failed', 'disqualified'].includes(s)) return 'ember';
-  if (s === 'cancelled') return 'neutral';
+  if (['cancelled', 'waiting', 'skipped'].includes(s)) return 'neutral';
   if (s === 'queued' || s === 'forking') return 'violet';
   return 'frost';
 }

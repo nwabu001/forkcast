@@ -22,7 +22,7 @@ export function reduce(s: LiveState, ev: RunEvent): LiveState {
     case 'phase': next.status = d.status as Status; next.detail = String(d.detail ?? ''); push({ n: null, kind: 'phase', text: String(d.detail ?? d.status) }); break;
     case 'reproduced': next.reproduced = d as LiveState['reproduced']; push({ n: null, kind: 'reproduced', text: `Reproduced the failure (exit code ${d.exit})`, tone: 'warn' }); break;
     case 'checkpoint': next.checkpoint = String(d.id); push({ n: null, kind: 'checkpoint', text: `Checkpointed ${d.sprite} as ${d.id}` }); break;
-    case 'futures': for (const f of d.list as { n: number; strategy: string }[]) next.futures[f.n] = { ...(next.futures[f.n] ?? { actions: [] }), n: f.n, strategy: f.strategy, status: next.futures[f.n]?.status ?? 'forking' }; break;
+    case 'futures': for (const f of d.list as { n: number; strategy: string }[]) next.futures[f.n] = { ...(next.futures[f.n] ?? { actions: [] }), n: f.n, strategy: f.strategy, status: next.futures[f.n]?.status ?? 'waiting' }; break;
     case 'future': if (ev.futureN) {
       const cur = next.futures[ev.futureN] ?? { n: ev.futureN, strategy: '', actions: [] };
       const patch: Partial<FutureView> = {};

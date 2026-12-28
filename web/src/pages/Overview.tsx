@@ -20,14 +20,14 @@ export function Overview() {
 
   return (
     <>
-      <PageHeader title="Overview" subtitle="Every bug, fixed in parallel futures. Merge the one that passes."
+      <PageHeader title="Overview" subtitle="Every bug, fixed in forked futures. Merge the one that passes."
         actions={<><Button onClick={sample} loading={starting} icon={<IconPlay size={14} />}>Run the sample forecast</Button><Button variant="primary" onClick={() => nav('/new')} icon={<IconPlus size={15} />}>New forecast</Button></>} />
 
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-6">
         <Stat label="Forecasts this week" value={data ? String(data.week.forecasts) : undefined} />
         <Stat label="Found a passing fix" value={data ? pct(data.week.greenRate) : undefined} hint="Share of finished forecasts with a winner" />
         <Stat label="Median time to a fix" value={data ? duration(data.week.medianSeconds) : undefined} />
-        <Stat label="Model spend this week" value={data ? usd(data.week.spendUsd) : undefined} hint={data ? `${data.week.pullRequests} pull request${data.week.pullRequests === 1 ? '' : 's'} opened` : undefined} />
+        <Stat label="Model spend this week" value={data ? (data.week.spendUsd === 0 ? '$0' : usd(data.week.spendUsd)) : undefined} hint={data ? `${data.week.pullRequests} pull request${data.week.pullRequests === 1 ? '' : 's'} opened` : undefined} />
       </div>
 
       {error && <ErrorState error={error} onRetry={reload} />}
@@ -41,7 +41,7 @@ export function Overview() {
           <div className="p-5 space-y-4">{[0, 1, 2].map((i) => <Skeleton key={i} className="h-10" />)}</div>
         ) : data && data.recent.length === 0 ? (
           <EmptyState icon={<LogoMark size={52} />} title="No forecasts yet"
-            body="Point Forkcast at a failing test and watch five futures race to fix it. The sample forecast uses a small shop library with a real bill-splitting bug, so you can see the whole flow in about a minute."
+            body="Point Forkcast at a failing test and watch several futures try to fix it, each from the same checkpoint. The sample forecast uses a small shop library with a real bill-splitting bug, so you can see the whole flow without a repository of your own."
             action={<><Button variant="primary" onClick={sample} loading={starting} icon={<IconPlay size={14} />}>Run the sample forecast</Button><Button onClick={() => nav('/new')}>Fix one of your bugs</Button></>} />
         ) : (
           <ul className="divide-y divide-line">

@@ -36,6 +36,11 @@ const MIGRATIONS: string[] = [
      id TEXT PRIMARY KEY, name TEXT NOT NULL, intent TEXT NOT NULL, prompt TEXT NOT NULL,
      temperature REAL NOT NULL DEFAULT 0.4, enabled INTEGER NOT NULL DEFAULT 1, sort INTEGER NOT NULL DEFAULT 0);
    CREATE TABLE settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);`,
+  `ALTER TABLE futures ADD COLUMN files_json TEXT;
+   ALTER TABLE futures ADD COLUMN requests INTEGER NOT NULL DEFAULT 0;
+   ALTER TABLE runs ADD COLUMN requests INTEGER NOT NULL DEFAULT 0;
+   ALTER TABLE runs ADD COLUMN lanes INTEGER NOT NULL DEFAULT 1;
+   ALTER TABLE runs ADD COLUMN served_by TEXT;`,
 ];
 
 export type DB = DatabaseSync;

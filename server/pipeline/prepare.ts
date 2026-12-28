@@ -23,7 +23,7 @@ export async function packLocal(dir: string): Promise<{ bytes: Uint8Array; sha: 
 /** Unpack a tarball into the sprite's repo folder and make a base commit so every fork can diff against it. */
 export async function unpack(driver: SpriteDriver, sprite: string, tgz: Uint8Array) {
   await driver.writeFile(sprite, '.forkcast/src.tgz', tgz);
-  const r = await driver.exec(sprite, `rm -rf ${REPO_DIR} && mkdir -p ${REPO_DIR} && tar xzf .forkcast/src.tgz -C ${REPO_DIR} --strip-components=1 && rm .forkcast/src.tgz && cd ${REPO_DIR} && git init -q -b forkcast-base && printf 'node_modules/\\n.venv/\\n__pycache__/\\ntarget/\\n.pytest_cache/\\n' >> .git/info/exclude && git add -A && git -c user.email=forkcast@localhost -c user.name=Forkcast commit -qm "forkcast base" --no-verify && git rev-parse HEAD`, { timeoutMs: 300_000 });
+  const r = await driver.exec(sprite, `rm -rf ${REPO_DIR} && mkdir -p ${REPO_DIR} && tar xzf .forkcast/src.tgz -C ${REPO_DIR} --strip-components=1 && rm .forkcast/src.tgz && cd ${REPO_DIR} && git init -q -b forkcast-base && git config core.autocrlf false && printf 'node_modules/\\n.venv/\\n__pycache__/\\ntarget/\\n.pytest_cache/\\n' >> .git/info/exclude && git add -A && git -c user.email=forkcast@localhost -c user.name=Forkcast commit -qm "forkcast base" --no-verify && git rev-parse HEAD`, { timeoutMs: 300_000 });
   if (r.code !== 0) throw new Error(`Could not unpack the repository: ${clip(r.stderr || r.stdout, 2000)}`);
 }
 

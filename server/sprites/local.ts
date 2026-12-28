@@ -1,4 +1,4 @@
-import { spawn } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import type { ExecOptions, ExecResult, SpriteDriver } from './driver.ts';
@@ -27,6 +27,7 @@ export class LocalDriver implements SpriteDriver {
   }
 
   async exists(name: string) { return fs.stat(this.home(name)).then(() => true, () => false); }
+  async list(prefix: string) { return (await fs.readdir(path.join(this.root, 'live')).catch(() => [] as string[])).filter((n) => n.startsWith(prefix)); }
   async create(name: string) { await fs.mkdir(this.home(name), { recursive: true }); }
 
   exec(name: string, cmd: string, opts: ExecOptions = {}): Promise<ExecResult> {
@@ -35,7 +36,7 @@ export class LocalDriver implements SpriteDriver {
     return new Promise((resolve, reject) => {
       const child = spawn('bash', ['-c', cmd], {
         cwd, env: { ...process.env, ...opts.env, HOME: this.home(name), CI: '1', FORCE_COLOR: '0', NO_COLOR: '1' },
-        stdio: ['ignore', 'pipe', 'pipe'], detached: true,
+        stdio: ['ignore', 'pipe', 'pipe'], detached: process.platform !== 'win32', windowsHide: true,
       });
       let stdout = ''; let stderr = ''; let truncated = false;
       const add = (which: 'out' | 'err') => (b: Buffer) => {
@@ -44,14 +45,20 @@ export class LocalDriver implements SpriteDriver {
         else { if (stderr.length < MAX_OUT) stderr += s; else truncated = true; }
       };
       child.stdout.on('data', add('out')); child.stderr.on('data', add('err'));
-      const kill = () => { try { process.kill(-child.pid!, 'SIGKILL'); } catch { /* gone */ } };
+      let killed = false;
+      const kill = () => {
+        killed = true;
+        // Windows has no process groups to signal, so end the whole tree there.
+        if (process.platform === 'win32') spawnSync('taskkill', ['/pid', String(child.pid), '/T', '/F'], { stdio: 'ignore' });
+        else try { process.kill(-child.pid!, 'SIGKILL'); } catch { /* gone */ }
+      };
       const timer = setTimeout(() => { stderr += `\n[forkcast] command timed out after ${opts.timeoutMs} ms`; kill(); }, opts.timeoutMs ?? 120_000);
       const onAbort = () => kill();
       opts.signal?.addEventListener('abort', onAbort, { once: true });
       child.on('error', (e) => { clearTimeout(timer); reject(e); });
       child.on('close', (code, sig) => {
         clearTimeout(timer); opts.signal?.removeEventListener('abort', onAbort);
-        resolve({ code: code ?? (sig ? 137 : 1), stdout, stderr, truncated, ms: Date.now() - started });
+        resolve({ code: killed ? 137 : code ?? (sig ? 137 : 1), stdout, stderr, truncated, ms: Date.now() - started });
       });
     });
   }
@@ -78,6 +85,6 @@ export class LocalDriver implements SpriteDriver {
     await fs.cp(src, this.home(newName), { recursive: true, verbatimSymlinks: true });
   }
 
-  async destroy(name: string) { await fs.rm(this.home(name), { recursive: true, force: true }); }
+  async destroy(name: string) { await fs.rm(this.home(name), { recursive: true, force: true, maxRetries: 5, retryDelay: 100 }); }
   async restrictEgress() { /* local folders have no network policy */ }
 }

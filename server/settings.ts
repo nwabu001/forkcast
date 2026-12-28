@@ -15,7 +15,7 @@ export interface Settings {
 }
 
 export const DEFAULTS: Settings = {
-  shipMode: 'ask', defaultFutures: 5, budget: DEFAULT_BUDGET, watcherEnabled: true, label: 'forkcast', pollMinutes: 2,
+  shipMode: 'ask', defaultFutures: 3, budget: DEFAULT_BUDGET, watcherEnabled: false, label: 'forkcast', pollMinutes: 2,
   commentOnIssue: true, publicShare: true, boxArchive: true,
 };
 
@@ -36,6 +36,7 @@ export function writeSettings(db: DB, patch: Partial<Settings>): Settings {
     maxToolCalls: clampInt(next.budget.maxToolCalls, 5, 100),
     maxTokens: clampInt(next.budget.maxTokens, 20_000, 2_000_000),
     maxMinutes: clampInt(next.budget.maxMinutes, 1, 30),
+    maxRequests: clampInt(next.budget.maxRequests ?? DEFAULT_BUDGET.maxRequests, 6, 1000),
   };
   next.label = String(next.label || 'forkcast').trim().slice(0, 50);
   for (const [k, v] of Object.entries(next)) setSetting(db, k, v);

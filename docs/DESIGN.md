@@ -2,7 +2,7 @@
 
 ## Brand
 **Name:** Forkcast (fork + forecast). Written lowercase in the wordmark, "Forkcast" in sentences.
-**Tagline:** Every bug, fixed in parallel futures. Merge the one that passes.
+**Tagline:** Every bug, fixed in forked futures. Merge the one that passes.
 **Voice:** calm, precise, evidence first. Say what was tested, never "magic". Short labels.
 
 ### Logo
@@ -61,7 +61,7 @@ The dashboard is dark-first (engineers live in dark mode) with a full light them
 9. **Empty, loading, error states** for every page; skeletons, not spinners. Toasts for actions. Keyboard: `N` opens a new forecast; drawers close with Escape; every control is reachable with Tab.
 
 ## Copy samples
-- Empty overview: "No forecasts yet. Point Forkcast at a failing test and watch five futures race to fix it."
+- Empty overview: "No forecasts yet. Point Forkcast at a failing test and watch several futures try to fix it, each from the same checkpoint."
 - No reproduction: "Forkcast ran `npm test` and everything passed, so there's nothing to fix yet. Add a failing command to reproduce the bug."
 - No green future: "None of the 5 futures passed the tests. The closest one fixed 11 of 12 failures; its diff and logs are below."
 - PR title: "Fix: <issue title> (Forkcast, 3 of 5 futures green)"

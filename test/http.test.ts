@@ -17,7 +17,7 @@ describe('HTTP API', () => {
     await app.engine.waitFor(id, 120_000);
     const detail = await (await admin.request(`/api/runs/${id}`)).json() as { status: string; futuresDetail: { status: string }[]; shareUrl: string; report: string };
     expect(detail.status).toBe('ready');
-    expect(detail.futuresDetail.map((f) => f.status)).toEqual(['passed', 'winner', 'passed', 'failed', 'disqualified']);
+    expect(detail.futuresDetail.map((f) => f.status)).toEqual(['passed', 'winner', 'passed']);
     expect(detail.shareUrl).toMatch(/^https:\/\/share\.example\/s\//);
     const token = detail.shareUrl.split('/s/')[1];
     const pub = await share.request(`/api/share/${token}`);
@@ -54,7 +54,7 @@ describe('HTTP API', () => {
 
   it('lists connectors with what each is for', async () => {
     const c = await (await admin.request('/api/connectors')).json() as { rows: { provider: string; configured: boolean }[] };
-    expect(c.rows.map((r) => r.provider)).toEqual(['anthropic', 'github', 'sprites-api', 'box']);
+    expect(c.rows.map((r) => r.provider)).toEqual(['openrouter', 'github', 'sprites-api', 'box']);
     expect(c.rows.find((r) => r.provider === 'sprites-api')!.configured).toBe(true);
   });
 });

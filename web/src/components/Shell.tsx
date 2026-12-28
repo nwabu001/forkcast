@@ -59,7 +59,9 @@ export function Shell({ meta, children }: { meta?: Meta; children: ReactNode }) 
         {meta && (
           <div className="rounded-lg border border-line p-3 text-[12px] space-y-1.5">
             <div className="flex items-center justify-between"><span className="text-muted">Model</span>{meta.simulated ? <Pill tone="amber">Simulated</Pill> : <span className="font-medium truncate max-w-[120px]" title={meta.model}>{meta.model}</span>}</div>
+            {meta.free && !meta.simulated && <div className="flex items-center justify-between"><span className="text-muted">Model cost</span><span className="font-medium">Free tier</span></div>}
             <div className="flex items-center justify-between"><span className="text-muted">Futures run on</span><span className="font-medium">{meta.driver === 'sprites' ? 'Fly.io Sprites' : 'Local folders'}</span></div>
+            {meta.lanes !== undefined && <div className="flex items-center justify-between"><span className="text-muted">At a time</span><span className="font-medium">{meta.lanes === 1 ? 'One future' : `${meta.lanes} futures`}</span></div>}
           </div>
         )}
         <div className="flex items-center justify-between text-[12px] text-muted"><span>Forkcast {meta?.version ?? ''}</span><ThemeButton /></div>

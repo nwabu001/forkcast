@@ -1,7 +1,8 @@
 /**
- * forkcast run owner/repo#123 [--futures 5] [--repro "npm test -- money"] [--auto]
+ * forkcast run owner/repo#123 [--futures 3] [--repro "npm test -- money"] [--auto]
  * forkcast sample
  * forkcast list
+ * forkcast export <id> [<id>…] --out <folder> [--url https://your-site.pages.dev]
  * Talks to a running Forkcast server (FORKCAST_URL, default http://localhost:8080) and streams progress.
  */
 const URL_ = (process.env.FORKCAST_URL ?? 'http://localhost:8080').replace(/\/$/, '');
@@ -49,8 +50,16 @@ try {
     await follow(id);
   } else if (cmd === 'list') {
     for (const r of await api<{ id: string; status: string; repo: string; title: string }[]>('GET', '/api/runs?limit=20')) console.log(`${r.id}  ${r.status.padEnd(10)} ${r.repo}  ${r.title}`);
+  } else if (cmd === 'export' && target) {
+    // Reads this machine's database directly, so it works with or without a running server.
+    const { exportReplay } = await import('./export.ts');
+    const { createApp } = await import('./app.ts');
+    const out = flag('out') ?? 'replay';
+    const ids = [target, ...rest.slice(0, rest.findIndex((a) => a.startsWith('--')) < 0 ? undefined : rest.findIndex((a) => a.startsWith('--')))];
+    const files = exportReplay(createApp(), ids, out, { url: flag('url'), allowSimulated: rest.includes('--allow-simulated') });
+    console.log(`Wrote ${files.length} files to ${out}. Pages: ${ids.length} forecast${ids.length === 1 ? '' : 's'}.\nNothing is published yet: look at it first, then upload the folder to a static host.`);
   } else {
-    console.log('Usage:\n  forkcast run owner/repo#123 [--futures 5] [--repro "<command>"] [--auto]\n  forkcast sample\n  forkcast list');
+    console.log('Usage:\n  forkcast run owner/repo#123 [--futures 3] [--repro "<command>"] [--auto]\n  forkcast sample\n  forkcast list\n  forkcast export <id> [<id>…] --out <folder> [--url <public address>]');
     process.exitCode = cmd ? 1 : 0;
   }
 } catch (e) { console.error(`forkcast: ${(e as Error).message}`); process.exitCode = 1; }

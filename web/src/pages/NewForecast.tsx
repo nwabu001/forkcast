@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { api, ApiError, type GhIssue, type GhRepo, type Settings, type Strategy } from '../lib/api';
+import { api, ApiError, type GhIssue, type GhRepo, type Meta, type Settings, type Strategy } from '../lib/api';
 import { useFetch } from '../lib/hooks';
 import { usd } from '../lib/format';
 import { Button, Card, Field, PageHeader, Segmented, Skeleton, useToast } from '../components/ui';
@@ -9,6 +9,7 @@ import { IconAlert, IconPlay, IconSearch } from '../components/icons';
 export function NewForecast() {
   const nav = useNavigate(); const toast = useToast();
   const settings = useFetch<Settings>('/api/settings');
+  const meta = useFetch<Meta>('/api/meta');
   const strategies = useFetch<Strategy[]>('/api/strategies');
   const repos = useFetch<{ connected: boolean; error?: string; repos: GhRepo[] }>('/api/github/repos');
   const [repo, setRepo] = useState('');
@@ -16,7 +17,7 @@ export function NewForecast() {
   const [issue, setIssue] = useState<number | null>(null);
   const [title, setTitle] = useState(''); const [prompt, setPrompt] = useState('');
   const [repro, setRepro] = useState('');
-  const [futures, setFutures] = useState(5);
+  const [futures, setFutures] = useState(3);
   const [picked, setPicked] = useState<string[]>([]);
   const [shipMode, setShipMode] = useState<'ask' | 'auto'>('ask');
   const [minutes, setMinutes] = useState(10);
@@ -31,6 +32,10 @@ export function NewForecast() {
 
   const maxTokens = settings.data?.budget.maxTokens ?? 400_000;
   const cap = useMemo(() => (futures * maxTokens * 3.6) / 1_000_000, [futures, maxTokens]);
+  const maxRequests = settings.data?.budget.maxRequests ?? 40;
+  const lanes = Math.min(futures, meta.data?.lanes ?? 1);
+  // Four turns for each future and two for the judge, as the server checks.
+  const maxFutures = Math.max(1, Math.min(8, Math.floor((maxRequests - 2) / 4)));
   const ghMissing = repos.data ? !repos.data.connected : repos.error instanceof ApiError;
   const [filter, setFilter] = useState('');
   const suggestions = (repos.data?.repos ?? []).filter((r) => r.fullName.toLowerCase().includes((filter || repo).toLowerCase())).slice(0, 6);
@@ -52,7 +57,7 @@ export function NewForecast() {
 
   return (
     <>
-      <PageHeader title="New forecast" subtitle="Forkcast reproduces the bug once, checkpoints the computer, and forks it into parallel futures that each try a different fix." />
+      <PageHeader title="New forecast" subtitle="Forkcast reproduces the bug once, checkpoints the computer, and forks it into futures that each try a different fix." />
       <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_320px]">
         <div className="space-y-5">
           <Card className="p-5 space-y-4">
@@ -105,8 +110,8 @@ export function NewForecast() {
 
           <Card className="p-5 space-y-5">
             <Step n={3} title="Futures" />
-            <Field label={`Number of futures: ${futures}`} htmlFor="futures" hint="Each future is its own Sprite forked from the same checkpoint.">
-              <input id="futures" type="range" min={2} max={8} value={futures} onChange={(e) => setFutures(Number(e.target.value))} className="w-full accent-[var(--green-strong)]" />
+            <Field label={`Number of futures: ${futures}`} htmlFor="futures" hint={`Each future is its own Sprite, forked from the same checkpoint. ${lanes === 1 ? 'Your plan has room for one at a time, so they run in turn.' : `${lanes} run at a time.`}`}>
+              <input id="futures" type="range" min={1} max={maxFutures} value={Math.min(futures, maxFutures)} onChange={(e) => setFutures(Number(e.target.value))} className="w-full accent-[var(--green-strong)]" />
             </Field>
             <div>
               <div className="text-[13px] font-medium mb-2">Strategies</div>
@@ -135,11 +140,11 @@ export function NewForecast() {
             <dl className="mt-3 space-y-2 text-[13px]">
               <Row k="Repository" v={repoOk ? repo : '–'} />
               <Row k="Bug" v={mode === 'issue' ? (issue ? `Issue #${issue}` : '–') : title || '–'} />
-              <Row k="Futures" v={`${futures} Sprites`} />
+              <Row k="Futures" v={lanes === 1 ? `${futures}, one at a time` : `${futures}, ${lanes} at a time`} />
               <Row k="Strategies" v={String(picked.length)} />
               <Row k="Ship" v={shipMode === 'ask' ? 'Ask me' : 'Draft PR'} />
             </dl>
-            <div className="mt-4 pt-4 border-t border-line text-[12.5px] text-muted">Spending cap: about <span className="text-text font-medium tnum">{usd(cap)}</span> in model tokens if every future uses its whole budget. Most forecasts use a small part of it.</div>
+            <div className="mt-4 pt-4 border-t border-line text-[12.5px] text-muted">{meta.data?.free ? <>At most <span className="text-text font-medium tnum">{maxRequests} model requests</span>, on a free model. Free accounts have a daily limit, so Forkcast stops early if it runs out.</> : <>Spending cap: about <span className="text-text font-medium tnum">{usd(cap)}</span> in model tokens if every future uses its whole budget. Most forecasts use a small part of it.</>}</div>
             <Button variant="primary" size="lg" className="w-full mt-4" onClick={submit} loading={submitting} icon={<IconPlay size={15} />}>Start forecast</Button>
           </Card>
           <p className="text-[12px] text-muted px-1">Futures have no API keys and no network beyond package registries. Forkcast never merges and never pushes to your default branch.</p>

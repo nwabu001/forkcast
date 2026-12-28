@@ -20,9 +20,9 @@ export function compact(n: number) { return n >= 1e6 ? `${(n / 1e6).toFixed(1)}M
 export function pct(n: number | null) { return n === null ? '–' : `${Math.round(n * 100)}%`; }
 
 export const STATUS_LABEL: Record<string, string> = {
-  queued: 'Queued', preparing: 'Preparing', reproducing: 'Reproducing', forking: 'Forking', racing: 'Racing', verifying: 'Verifying', judging: 'Judging',
+  queued: 'Queued', preparing: 'Preparing', reproducing: 'Reproducing', forking: 'Forking', racing: 'Running futures', verifying: 'Verifying', judging: 'Judging',
   ready: 'Ready', shipping: 'Opening PR', shipped: 'PR opened', failed: 'Failed', cancelled: 'Cancelled',
 };
 export const FUTURE_LABEL: Record<string, string> = {
-  forking: 'Forking', ready: 'Starting', working: 'Working', verifying: 'Verifying', passed: 'Passed', failed: 'Failed', disqualified: 'Disqualified', winner: 'Winner',
+  waiting: 'Waiting', skipped: 'Not run', forking: 'Forking', ready: 'Starting', working: 'Working', verifying: 'Verifying', passed: 'Passed', failed: 'Failed', disqualified: 'Disqualified', winner: 'Winner',
 };

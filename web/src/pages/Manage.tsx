@@ -74,7 +74,7 @@ export function Strategies() {
   const { data, error, loading, reload, setData } = useFetch<Strategy[]>('/api/strategies');
   return (
     <>
-      <PageHeader title="Strategies" subtitle="Each future gets one strategy, so parallel attempts don't all make the same mistake. Edit them to match how your team fixes bugs." />
+      <PageHeader title="Strategies" subtitle="Each future gets one strategy, so the attempts don't all make the same mistake. Edit them to match how your team fixes bugs." />
       {error && <ErrorState error={error} onRetry={reload} />}
       {loading && !data ? <div className="grid gap-3 md:grid-cols-2">{[0, 1, 2, 3].map((i) => <Skeleton key={i} className="h-48" />)}</div>
         : <div className="grid gap-3 md:grid-cols-2">{data?.map((s) => <StrategyCard key={s.id} s={s} onSaved={(n) => setData(data.map((x) => (x.id === n.id ? n : x)))} />)}</div>}
@@ -110,11 +110,11 @@ export function Connectors() {
   const { data, error, loading, reload } = useFetch<ConnectorsData>('/api/connectors');
   return (
     <>
-      <PageHeader title="Connectors" subtitle="Forkcast reaches every outside service through Sprites connectors. The gateway attaches each key, so none is stored on a Sprite."
+      <PageHeader title="Connectors" subtitle={data && !data.viaGateway ? 'On Fly.io, Forkcast reaches every outside service through Sprites connectors. In local mode it calls them directly.' : 'Forkcast reaches every outside service through Sprites connectors. The gateway attaches each key, so none is stored on a Sprite.'}
         actions={<Button size="sm" onClick={reload} icon={<IconRefresh size={14} />}>Check again</Button>} />
       <Card className="p-4 mb-5 flex items-start gap-3 border-green/30">
         <span className="text-green mt-0.5"><IconShield size={20} /></span>
-        <div className="text-[13.5px]"><p className="font-semibold">No keys live on any Sprite.</p><p className="text-text-2 mt-0.5">The model, GitHub and the Sprites API itself are called through the Fly.io gateway. Futures get no connector access at all, and their network is limited to package registries.</p></div>
+        <div className="text-[13.5px]"><p className="font-semibold">{data?.tokenFallback ? 'Futures hold no keys.' : data && !data.viaGateway ? 'On Fly.io, no keys live on any Sprite.' : 'No keys live on any Sprite.'}</p><p className="text-text-2 mt-0.5">{data?.tokenFallback ? 'The model and GitHub are called through the Fly.io gateway. The Forkcast Sprite itself holds one limited token, which can only manage Sprites named fc-*.' : 'The model, GitHub and the Sprites API itself are called through the Fly.io gateway.'} Futures get no connector access at all, and their network is limited to package registries.</p></div>
       </Card>
       {error && <ErrorState error={error} onRetry={reload} />}
       {data?.gateway === 'unreachable' && <div className="mb-4"><ErrorState error={{ message: `The Sprites gateway didn't answer: ${data.gatewayError ?? 'unknown error'}. Connectors only work from inside a running Sprite.` }} onRetry={reload} /></div>}
@@ -170,12 +170,14 @@ export function SettingsPage() {
             <NumberField label="Futures per forecast" value={data.defaultFutures} min={1} max={8} onCommit={(v) => void put({ defaultFutures: v })} />
             <NumberField label="Minutes per future" value={data.budget.maxMinutes} min={1} max={30} onCommit={(v) => void put({ budget: { ...data.budget, maxMinutes: v } })} />
             <NumberField label="Tool calls per future" value={data.budget.maxToolCalls} min={5} max={100} onCommit={(v) => void put({ budget: { ...data.budget, maxToolCalls: v } })} />
+            <NumberField label="Model requests per forecast" value={data.budget.maxRequests} min={6} max={1000} onCommit={(v) => void put({ budget: { ...data.budget, maxRequests: v } })} />
             <NumberField label="Tokens per future" value={data.budget.maxTokens} min={20000} max={2000000} step={10000} onCommit={(v) => void put({ budget: { ...data.budget, maxTokens: v } })} />
           </div>
+          <p className="text-[12.5px] text-muted">A free OpenRouter account allows 50 model requests a day. Each future needs at least 4, and the judge needs 2.</p>
         </Card>
         <Card className="p-5 space-y-4">
           <div className="flex items-center justify-between gap-3"><h2 className="font-semibold">GitHub label watcher</h2><Button size="sm" onClick={poll} loading={polling} icon={<IconRefresh size={13} />}>Check now</Button></div>
-          <Toggle checked={data.watcherEnabled} onChange={(v) => void put({ watcherEnabled: v })} label="Watch repositories" description="Start a forecast when an issue in a watched repository gets the label." />
+          <Toggle checked={data.watcherEnabled} onChange={(v) => void put({ watcherEnabled: v })} label="Watch repositories" description="Start a forecast when an issue in a watched repository gets the label. Only works while the Forkcast Sprite is awake." />
           <div className="grid sm:grid-cols-2 gap-4">
             <TextField label="Label" value={data.label} onCommit={(v) => void put({ label: v })} />
             <NumberField label="Check every (minutes)" value={data.pollMinutes} min={1} max={60} onCommit={(v) => void put({ pollMinutes: v })} />
@@ -183,7 +185,7 @@ export function SettingsPage() {
         </Card>
         <Card className="p-5 space-y-4">
           <h2 className="font-semibold">Sharing and records</h2>
-          <Toggle checked={data.publicShare} onChange={(v) => void put({ publicShare: v })} label="Share links for new forecasts" description="Serves a read-only replay on the public share address. Code from private repositories is never shown there." />
+          <Toggle checked={data.publicShare} onChange={(v) => void put({ publicShare: v })} label="Share links for new forecasts" description="Lets this forecast be opened on the public share address and exported as a replay. Code from private repositories is never shown there." />
           <Toggle checked={data.boxArchive} onChange={(v) => void put({ boxArchive: v })} label="Save reports to Box" description="When a repository has a Box folder, each Forecast report is saved in it." />
         </Card>
       </div>
@@ -210,8 +212,8 @@ export function ShareHome() {
     <div className="max-w-3xl mx-auto">
       <div className="text-center py-10 sm:py-14">
         <LogoMark size={64} className="mx-auto" />
-        <h1 className="mt-5 text-[30px] sm:text-[40px] font-semibold tracking-[-0.03em] leading-[1.1]">Every bug, fixed in parallel futures.</h1>
-        <p className="mt-3 text-text-2 text-[15px] max-w-xl mx-auto">Forkcast reproduces a bug once on a Fly.io Sprite, checkpoints the computer, forks it into several futures that each try a different fix against the real tests, and opens a pull request with the one that passes.</p>
+        <h1 className="mt-5 text-[30px] sm:text-[40px] font-semibold tracking-[-0.03em] leading-[1.1]">Every bug, fixed in forked futures.</h1>
+        <p className="mt-3 text-text-2 text-[15px] max-w-xl mx-auto">Forkcast reproduces a bug once on a Fly.io Sprite, checkpoints the computer, forks it into futures that each try a different fix against the real tests, and opens a pull request with the one that passes.</p>
       </div>
       <h2 className="font-semibold mb-3">Recent forecasts</h2>
       {error && <ErrorState error={error} onRetry={reload} />}

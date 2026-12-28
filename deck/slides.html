@@ -34,8 +34,8 @@
 
 <section class="slide"><div class="k">
   <img src="../brand/forkcast-lockup-dark.svg" style="height:130px" alt="Forkcast" />
-  <h1 style="margin-top:120px">Every bug, fixed in<br/><span class="g">parallel futures.</span></h1>
-  <p class="lead">Forkcast forks a Fly.io Sprite into five futures that race to fix a bug against the real tests, then opens a pull request with the one that passes.</p>
+  <h1 style="margin-top:120px">Every bug, fixed in<br/><span class="g">forked futures.</span></h1>
+  <p class="lead">Forkcast forks a Fly.io Sprite into futures that each try to fix a bug against the real tests, then opens a pull request with the one that passes.</p>
 </div><div class="foot"><span>Fly.io Hack-mas 2026</span><span>Built on Sprites + Sprites connectors</span></div></section>
 
 <section class="slide"><div class="k">
@@ -50,18 +50,18 @@
 
 <section class="slide" style="padding-top:90px"><div class="k">
   <div class="eyebrow">The solution</div>
-  <h2 style="font-size:56px">Reproduce once. Checkpoint. Fork five futures. Merge the one that passes.</h2>
-  <img class="shot" src="../qa/screenshots/done-desktop-dark.png" style="width:1660px;margin-top:46px;object-fit:cover;object-position:top;height:680px" alt="Forkcast forecast view" />
+  <h2 style="font-size:56px">Reproduce once. Checkpoint. Fork the futures. Merge the one that passes.</h2>
+  <img class="shot" src="../qa/screenshots/turns-desktop-dark.png" style="width:1660px;margin-top:46px;object-fit:cover;object-position:top;height:680px" alt="Forkcast forecast view" />
 </div></section>
 
 <section class="slide"><div class="k">
   <div class="eyebrow">How it works</div>
   <h2>Built on what only Sprites can do.</h2>
-  <div class="flow"><span class="step">Reproduce on a Sprite</span><span class="arrow">→</span><span class="step">Checkpoint in ~1 s</span><span class="arrow">→</span><span class="step">Fork × 5</span><span class="arrow">→</span><span class="step">Race real tests</span><span class="arrow">→</span><span class="step">Judge</span><span class="arrow">→</span><span class="step g">Pull request</span></div>
+  <div class="flow"><span class="step">Reproduce on a Sprite</span><span class="arrow">→</span><span class="step">Checkpoint in ~1 s</span><span class="arrow">→</span><span class="step">Fork per attempt</span><span class="arrow">→</span><span class="step">Run real tests</span><span class="arrow">→</span><span class="step">Judge</span><span class="arrow">→</span><span class="step g">Pull request</span></div>
   <div class="row" style="margin-top:60px">
     <div class="box"><div class="num">1</div><h3>Five strategies</h3><p>Minimal patch, root cause, test first, defensive, fresh eyes. Futures don't all make the same mistake.</p></div>
     <div class="box"><div class="num">2</div><h3>Evidence first</h3><p>60 points come from commands run in each future. Skipped or rewritten tests disqualify. A code review adds up to 40.</p></div>
-    <div class="box"><div class="num">3</div><h3>Zero keys on Sprites</h3><p>Anthropic, GitHub, Box and the Sprites API itself go through connectors. Futures have no credentials and no open network.</p></div>
+    <div class="box"><div class="num">3</div><h3>Zero keys on Sprites</h3><p>The model, GitHub, Box and the Sprites API itself go through connectors. Futures have no credentials and no open network.</p></div>
   </div>
 </div><div class="foot"><span>forkcast</span><span>4</span></div></section>
 
@@ -69,11 +69,11 @@
   <div class="eyebrow">Who uses it</div>
   <h2>For anyone with a backlog of reproducible bugs.</h2>
   <div class="row">
-    <div class="box"><h3>Maintainers</h3><p>Label an issue <b class="g">forkcast</b>. A pull request arrives with the test output that proves it.</p></div>
+    <div class="box"><h3>Maintainers</h3><p>Pick an issue. A pull request arrives with the test output that proves it.</p></div>
     <div class="box"><h3>On-call engineers</h3><p>Paste a failing command. Get ranked fixes in minutes, while you keep firefighting.</p></div>
     <div class="box"><h3>Reviewers</h3><p>The Forecast report shows every alternative and why it lost, so an AI-written PR is reviewable.</p></div>
   </div>
-  <p class="lead" style="font-size:30px;margin-top:60px">On the demo repository: <b class="g">3 of 5</b> futures passed, one was disqualified for skipping a test, and the judge picked the fix that removes the cause, not the symptom.</p>
+  <p class="lead" style="font-size:30px;margin-top:60px">This entry runs for <b class="g">$0</b>: a free model through a connector, and three Sprites in total on Fly's Free plan, so futures take turns. A bigger plan runs them side by side with one setting.</p>
 </div><div class="foot"><span>forkcast</span><span>5</span></div></section>
 
 <section class="slide"><div class="k">

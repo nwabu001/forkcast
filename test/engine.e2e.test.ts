@@ -10,8 +10,7 @@ describe('a forecast end to end (local driver, simulated model)', () => {
   let app: App;
   beforeAll(() => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'forkcast-e2e-'));
-    app = createApp({ cfg: { driver: 'local', model: 'mock', dataDir: dir, publicUrl: 'https://share.example' } });
-    app.engine.winnerKeepMs = 50;
+    app = createApp({ cfg: { driver: 'local', model: 'mock', dataDir: dir, maxSprites: 7, publicUrl: 'https://share.example' } });
   });
 
   it('reproduces, forks five futures, verifies, disqualifies the cheat and picks the root-cause fix', async () => {
@@ -28,7 +27,7 @@ describe('a forecast end to end (local driver, simulated model)', () => {
     expect(by.defensive.status).toBe('failed');
     expect(by['fresh-eyes'].status).toBe('disqualified');
     expect(by['fresh-eyes'].disqualified).toMatch(/Skipped/);
-    expect(run.report).toMatch(/5 futures raced to fix this bug; 3 passed/);
+    expect(run.report).toMatch(/5 futures tried to fix this bug; 3 passed/);
     expect(run.report).toMatch(/Replay this forecast/);
     expect(run.patch).toMatch(/Math\.floor\(kobo \/ people\)/);
     const kinds = new Set(app.bus.history(id).map((e) => e.kind));

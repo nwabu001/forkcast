@@ -9,6 +9,8 @@ import { MOCK_SCRIPTS, MOCK_JUDGE, type Step } from './mock-scripts.ts';
 export class MockModel implements ModelClient {
   readonly label = 'Simulated model';
   readonly simulated = true;
+  readonly provider = 'none';
+  readonly free = true;
   delayMs: number;
   constructor(delayMs = 0) { this.delayMs = delayMs; }
 
@@ -23,7 +25,7 @@ export class MockModel implements ModelClient {
       const candidates = [...seen].map(([future, strategy]) => ({ future, ...(MOCK_JUDGE[strategy] ?? { correctness: 10, root_cause: 8, readability: 7, reason: 'Fixes the reported case.' }) }));
       const best = [...candidates].sort((a, b) => (b.correctness + b.root_cause + b.readability) - (a.correctness + a.root_cause + a.readability))[0];
       const text = JSON.stringify({ candidates, summary: best ? `Future ${best.future} fixes the cause rather than the symptom, so it is the safest to merge.` : 'No candidate to judge.' });
-      return { content: [{ type: 'text', text }], stopReason: 'end_turn', usage };
+      return { content: [{ type: 'text', text }], stopReason: 'end_turn', usage, requests: 1, servedBy: this.label, costUsd: 0 };
     }
     const issue = /<issue[^>]*>([\s\S]*?)<\/issue>/.exec(allText)?.[1] ?? allText;
     const key = /split/i.test(issue) ? 'split-bill' : /coupon/i.test(issue) ? 'coupon' : /cut-?off/i.test(issue) ? 'cut-off' : undefined;
@@ -34,6 +36,6 @@ export class MockModel implements ModelClient {
     const content: Block[] = [];
     if (step.think) content.push({ type: 'text', text: step.think });
     content.push({ type: 'tool_use', id: `toolu_mock_${turn}_${Math.random().toString(36).slice(2, 8)}`, name: step.tool, input: step.input });
-    return { content, stopReason: 'tool_use', usage };
+    return { content, stopReason: 'tool_use', usage, requests: 1, servedBy: this.label, costUsd: 0 };
   }
 }

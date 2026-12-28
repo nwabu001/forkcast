@@ -15,6 +15,11 @@ export function parseTestOutput(raw: string): TestSummary {
     passed = num(/^# pass (\d+)/m); failed = num(/^# fail (\d+)/m);
     for (const m of out.matchAll(/^\s*not ok \d+ - (.+?)(?:\s+#\s*(?:SKIP|TODO).*)?$/gm)) failing.add(m[1].trim());
   }
+  // node:test's "spec" reporter, the default since Node 23 even when the output isn't a terminal
+  else if (/^ℹ (pass|tests) \d+/m.test(out)) {
+    passed = num(/^ℹ pass (\d+)/m); failed = num(/^ℹ fail (\d+)/m);
+    for (const m of out.matchAll(/^\s*✖ (.+?)(?: \([\d.]+ms\))?$/gm)) if (m[1].trim() !== 'failing tests:') failing.add(m[1].trim());
+  }
   // Jest
   const jest = /Tests:\s+(?:(\d+) failed, )?(?:\d+ skipped, )?(?:\d+ todo, )?(\d+) passed/.exec(out);
   if (jest) { failed = Number(jest[1] ?? 0); passed = Number(jest[2]); for (const m of out.matchAll(/^\s*✕ (.+?)(?: \(\d+ m?s\))?$/gm)) failing.add(m[1].trim()); }

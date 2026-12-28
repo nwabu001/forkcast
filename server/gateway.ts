@@ -3,7 +3,7 @@ import { HttpError, retry } from './util.ts';
 
 /**
  * Sprites connectors. Inside a Sprite, every outside service is called through
- * https://api.sprites.dev/v1/gateway/<provider>/<connection_id>/<path>. The gateway checks the Sprite's
+ * http://sprite.internal/v1/gateway/<provider>/<connection_id>/<path>. The gateway checks the Sprite's
  * identity and attaches the stored credential, so no key ever lives on the Sprite.
  */
 export interface Connection {
@@ -44,6 +44,13 @@ function parseList(json: unknown): Connection[] {
   return out;
 }
 
+/** The connection that serves a provider. A Custom API connector is known by the name the user gave it. */
+export function findConnection(list: Connection[], provider: string): Connection | undefined {
+  const isSpritesApi = (c: Connection) => c.provider === 'custom_api' && /sprites/i.test(c.name ?? '');
+  const hits = list.filter((c) => c.provider === provider || c.name === provider || (provider === 'sprites-api' && isSpritesApi(c)));
+  return hits.find((c) => c.configured && c.baseUrl) ?? hits[0];
+}
+
 export class SpritesGateway implements Gateway {
   private cache?: { at: number; list: Connection[] };
   private cfg: Config;
@@ -52,9 +59,15 @@ export class SpritesGateway implements Gateway {
   async list(): Promise<Connection[]> {
     if (this.cache && Date.now() - this.cache.at < 60_000) return this.cache.list;
     const res = await retry(async () => {
-      const r = await fetch(this.cfg.gatewayList, { signal: AbortSignal.timeout(10_000) });
-      if (!r.ok) throw new HttpError(r.status, await r.text(), 'Listing Sprites connectors');
-      return r.json();
+      let last: unknown;
+      for (const url of this.cfg.gatewayLists) {
+        try {
+          const r = await fetch(url, { signal: AbortSignal.timeout(10_000) });
+          if (!r.ok) throw new HttpError(r.status, await r.text(), 'Listing Sprites connectors');
+          return await r.json();
+        } catch (e) { last ??= e; }
+      }
+      throw last;
     });
     const list = parseList(res);
     this.cache = { at: Date.now(), list };
@@ -65,8 +78,8 @@ export class SpritesGateway implements Gateway {
     const env = process.env[`FORKCAST_GATEWAY_${provider.toUpperCase().replace(/[^A-Z0-9]/g, '_')}`];
     if (env) return env.replace(/\/$/, '');
     const list = await this.list().catch(() => [] as Connection[]);
-    const hit = list.find((c) => c.configured && c.baseUrl && (c.provider === provider || c.name === provider));
-    return hit?.baseUrl.replace(/\/$/, '');
+    const hit = findConnection(list, provider);
+    return hit?.configured && hit.baseUrl ? hit.baseUrl.replace(/\/$/, '') : undefined;
   }
 
   async fetch(provider: string, p: string, init: RequestInit & { what?: string; signal?: AbortSignal } = {}): Promise<Response> {
@@ -82,6 +95,8 @@ export class DirectGateway implements Gateway {
   constructor(cfg: Config) { this.cfg = cfg; }
   private table(): Record<string, { base: string; headers: Record<string, string> } | undefined> {
     return {
+      openrouter: this.cfg.openrouterKey ? { base: 'https://openrouter.ai/api/v1', headers: { authorization: `Bearer ${this.cfg.openrouterKey}` } } : undefined,
+      gemini: this.cfg.geminiKey ? { base: 'https://generativelanguage.googleapis.com', headers: { 'x-goog-api-key': this.cfg.geminiKey } } : undefined,
       anthropic: this.cfg.anthropicKey ? { base: 'https://api.anthropic.com', headers: { 'x-api-key': this.cfg.anthropicKey } } : undefined,
       github: { base: 'https://api.github.com', headers: this.cfg.githubToken ? { authorization: `Bearer ${this.cfg.githubToken}` } : {} },
       'sprites-api': this.cfg.spritesToken ? { base: this.cfg.spritesApi.replace(/\/v1$/, ''), headers: { authorization: `Bearer ${this.cfg.spritesToken}` } } : undefined,

@@ -51,10 +51,14 @@ export async function runTool(driver: SpriteDriver, sprite: string, name: string
       }
       case 'edit_file': {
         const p = safePath(input.path); const oldT = String(input.old_text ?? ''); const newT = String(input.new_text ?? '');
-        const text = await driver.readFile(sprite, repoPath(p));
-        const count = oldT ? text.split(oldT).length - 1 : 0;
+        const raw = await driver.readFile(sprite, repoPath(p));
+        // Models write plain newlines. Match and edit with those, and give a Windows-style file its line endings back.
+        const crlf = raw.includes('\r\n') && !/(^|[^\r])\n/.test(raw);
+        const [text, oldText, newText] = crlf ? [raw, oldT, newT].map((s) => s.replaceAll('\r\n', '\n')) : [raw, oldT, newT];
+        const count = oldText ? text.split(oldText).length - 1 : 0;
         if (count !== 1) return { output: `old_text must appear exactly once in ${p}; it appears ${count} times. Read the file again and copy the text exactly.`, isError: true, action: `Editing ${p}` };
-        await driver.writeFile(sprite, repoPath(p), text.replace(oldT, () => newT));
+        const next = text.replace(oldText, () => newText);
+        await driver.writeFile(sprite, repoPath(p), crlf ? next.replaceAll('\n', '\r\n') : next);
         return { output: `Edited ${p}.`, isError: false, action: `Editing ${p}`, wrote: p };
       }
       case 'run': {

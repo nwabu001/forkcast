@@ -1,7 +1,7 @@
 {
   "name": "forkcast",
   "version": "1.0.0",
-  "description": "Every bug, fixed in parallel futures. Forkcast forks a Fly.io Sprite into several futures that race to fix a bug against the real tests, then opens a pull request with the winner.",
+  "description": "Every bug, fixed in forked futures. Forkcast forks a Fly.io Sprite into several futures that each try to fix a bug against the real tests, then opens a pull request with the winner.",
   "license": "MIT",
   "type": "module",
   "private": true,

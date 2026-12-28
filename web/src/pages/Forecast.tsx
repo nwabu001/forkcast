@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { api, ACTIVE, type RunDetail, type RunEvent, type FutureView } from '../lib/api';
+import { api, ACTIVE, STATIC, type RunDetail, type RunEvent, type FutureView } from '../lib/api';
 import { useFetch, useNow } from '../lib/hooks';
 import { initialState, reduce, type LiveState, type Activity } from '../lib/reducer';
 import { duration, compact, usd, parseTime, STATUS_LABEL, FUTURE_LABEL, ago } from '../lib/format';
@@ -12,8 +12,8 @@ import { IconPR, IconStop, IconCopy, IconDownload, IconExternal, IconLink, IconC
 
 const TERMINAL = ['ready', 'shipped', 'failed', 'cancelled'];
 const PHASES: { key: string; label: string }[] = [
-  { key: 'preparing', label: 'Prepare' }, { key: 'reproducing', label: 'Reproduce' }, { key: 'forking', label: 'Checkpoint & fork' },
-  { key: 'racing', label: 'Race' }, { key: 'verifying', label: 'Verify' }, { key: 'judging', label: 'Judge' }, { key: 'ready', label: 'Ship' },
+  { key: 'preparing', label: 'Prepare' }, { key: 'reproducing', label: 'Reproduce' }, { key: 'forking', label: 'Checkpoint' },
+  { key: 'racing', label: 'Run futures' }, { key: 'judging', label: 'Judge' }, { key: 'ready', label: 'Ship' },
 ];
 
 export function ForecastPage({ share = false }: { share?: boolean }) {
@@ -26,6 +26,11 @@ export function ForecastPage({ share = false }: { share?: boolean }) {
 
   useEffect(() => {
     setEvents([]);
+    if (STATIC) {
+      let gone = false;
+      void api<RunEvent[]>(`${base}/events`).then((l) => { if (!gone) { setEvents(l); setConnected(true); } }, () => undefined);
+      return () => { gone = true; };
+    }
     const es = new EventSource(`${base}/events`);
     es.addEventListener('open', () => setConnected(true));
     es.addEventListener('error', () => setConnected(false));
@@ -65,21 +70,22 @@ function ForecastBody({ detail, events, share, connected, reload, setDetail }: {
   const visible = replay === null ? events : events.slice(0, replay);
   const state = useMemo<LiveState>(() => visible.reduce(reduce, initialState(replay === null ? detail : { ...detail, status: 'queued', futuresDetail: [], checkpointId: null, winner: null, prUrl: null })), [visible, detail, replay]);
   const replaying = replay !== null;
-  const status = replaying ? state.status : (TERMINAL.includes(detail.status) ? detail.status : state.status);
+  const status = replaying ? state.status : (TERMINAL.includes(detail.status) ? detail.status : state.status === 'ready' ? 'judging' : state.status); // the full record, with the winner, arrives just after the event
   const names = useMemo(() => Object.fromEntries(detail.strategies.map((s) => [s.id, s.name])), [detail.strategies]);
   const merged: (FutureView & { actions: Activity[] })[] = useMemo(() => {
     const ns = new Set([...Object.keys(state.futures).map(Number), ...(replaying ? [] : detail.futuresDetail.map((f) => f.n))]);
     return [...ns].sort((a, b) => a - b).map((n) => {
       const fromDetail = detail.futuresDetail.find((f) => f.n === n);
       const live = state.futures[n];
-      const baseF = (replaying ? { ...(fromDetail ?? {}), status: 'forking', lastAction: null, toolCalls: 0, scoreTotal: null, rank: null, reproOk: null, testsOk: null, disqualified: null } : fromDetail ?? {}) as FutureView;
+      const baseF = (replaying ? { ...(fromDetail ?? {}), status: 'waiting', lastAction: null, summary: null, toolCalls: 0, tokens: 0, insertions: null, deletions: null, scoreTotal: null, rank: null, reproOk: null, testsOk: null, disqualified: null } : fromDetail ?? {}) as FutureView;
       const picked = replaying || !TERMINAL.includes(detail.status) ? { ...baseF, ...live } : { ...live, ...baseF };
       return { ...picked, n, strategy: fromDetail?.strategy ?? live?.strategy ?? '', actions: live?.actions ?? [] } as FutureView & { actions: Activity[] };
     });
   }, [state.futures, detail, replaying]);
 
-  const budgetCalls = 30;
-  const lanes: Lane[] = merged.map((f) => ({ n: f.n, name: names[f.strategy] ?? f.strategy, status: f.status ?? 'forking', progress: ['passed', 'failed', 'winner', 'disqualified', 'verifying'].includes(f.status) ? 1 : (f.toolCalls ?? 0) / budgetCalls, score: f.scoreTotal }));
+  // A bar for steps that can't be known ahead: full at the budget, or at a typical dozen when the budget is far larger.
+  const expectedCalls = Math.min(detail.budget.maxToolCalls, 14);
+  const lanes: Lane[] = merged.map((f) => ({ n: f.n, name: names[f.strategy] ?? f.strategy, status: f.status ?? 'waiting', progress: ['passed', 'failed', 'winner', 'disqualified', 'verifying'].includes(f.status) ? 1 : (f.toolCalls ?? 0) / expectedCalls, score: f.scoreTotal }));
   const winnerN = replaying ? state.winner ?? null : detail.winner ?? state.winner ?? null;
   const winner = merged.find((f) => f.n === winnerN);
   const green = merged.filter((f) => f.status === 'passed' || f.status === 'winner').length;
@@ -98,9 +104,10 @@ function ForecastBody({ detail, events, share, connected, reload, setDetail }: {
           <div className="text-[13px] text-muted">
             {state.reproduced || detail.baseline ? <>Reproduced with <code className="font-mono text-text-2">{detail.reproCmd}</code>{detail.baseline?.failed != null && <> · {detail.baseline.failed} test{detail.baseline.failed === 1 ? '' : 's'} failing in the full suite before</>}</> : status === 'failed' ? 'Stopped before the futures started' : 'Preparing the base computer…'}
           </div>
-          <div className="flex items-center gap-2 text-[12.5px] text-muted">
+          <div className="flex flex-wrap items-center gap-2 text-[12.5px] text-muted">
             {detail.simulated && <Pill tone="amber">Simulated model</Pill>}
             <Pill tone="neutral">{detail.driver === 'sprites' ? 'Fly.io Sprites' : 'Local mode'}</Pill>
+            {merged.length > 1 && <Pill tone="neutral">{detail.lanes === 1 ? 'One future at a time' : `${detail.lanes} futures at a time`}</Pill>}
           </div>
         </div>
         <div className="px-2 sm:px-4 pb-3 pt-1"><Timeline status={status} lanes={lanes} checkpoint={state.checkpoint ?? detail.checkpointId ?? undefined} winner={winnerN} /></div>
@@ -111,7 +118,7 @@ function ForecastBody({ detail, events, share, connected, reload, setDetail }: {
       {merged.length > 0 && (
         <section aria-label="Futures">
           <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-            {merged.map((f) => <FutureCard key={f.n} f={f} name={names[f.strategy] ?? f.strategy} intent={detail.strategies.find((s) => s.id === f.strategy)?.intent} isWinner={f.n === winnerN} code={!detail.privateRepo || !share} />)}
+            {merged.map((f) => <FutureCard key={f.n} f={f} name={names[f.strategy] ?? f.strategy} intent={detail.strategies.find((s) => s.id === f.strategy)?.intent} isWinner={f.n === winnerN} expectedCalls={expectedCalls} code={!detail.privateRepo || !share} />)}
           </div>
         </section>
       )}
@@ -155,7 +162,8 @@ function Header({ detail, status, elapsed, share, connected, replaying, onReplay
             <span title="Elapsed">⏱ {duration(elapsed)}</span>
             <span>{detail.futures} futures{TERMINAL.includes(detail.status) && !replaying && detail.futuresDetail.length ? ` · ${green} passed` : ''}</span>
             <span>{compact(detail.tokens)} tokens</span>
-            {!detail.simulated && <span>{usd(detail.costUsd)}</span>}
+            {!detail.simulated && <span>{detail.requests} model requests · {detail.costUsd === 0 ? 'free' : usd(detail.costUsd)}</span>}
+            {detail.servedBy && !detail.simulated && <span className="break-all">{detail.servedBy}</span>}
             <span>Started {ago(detail.startedAt ?? detail.createdAt)}</span>
           </div>
         </div>
@@ -173,7 +181,7 @@ function Header({ detail, status, elapsed, share, connected, replaying, onReplay
 
 function Phases({ status, error }: { status: string; error: string | null }) {
   const order = PHASES.map((p) => p.key);
-  const idx = status === 'shipped' || status === 'shipping' ? order.length - 1 : status === 'queued' ? -1 : order.indexOf(status);
+  const idx = status === 'shipped' || status === 'shipping' ? order.length - 1 : status === 'queued' ? -1 : order.indexOf(status === 'verifying' ? 'racing' : status);
   const failed = status === 'failed' || status === 'cancelled';
   return (
     <ol className="flex items-center gap-1.5 overflow-x-auto scroll-thin pb-1" aria-label="Progress">
@@ -210,9 +218,9 @@ function FailurePanel({ detail }: { detail: RunDetail }) {
   );
 }
 
-function FutureCard({ f, name, intent, isWinner, code }: { f: FutureView & { actions: Activity[] }; name: string; intent?: string; isWinner: boolean; code: boolean }) {
+function FutureCard({ f, name, intent, isWinner, expectedCalls, code }: { expectedCalls: number; f: FutureView & { actions: Activity[] }; name: string; intent?: string; isWinner: boolean; code: boolean }) {
   const [open, setOpen] = useState(false);
-  const status = f.status ?? 'forking';
+  const status = f.status ?? 'waiting';
   const working = status === 'working';
   const last = [...f.actions].reverse().find((a) => a.kind === 'action' || a.kind === 'verdict');
   return (
@@ -226,7 +234,7 @@ function FutureCard({ f, name, intent, isWinner, code }: { f: FutureView & { act
           {isWinner ? <Pill tone="green"><IconTrophy size={12} />Winner</Pill> : <Pill tone={statusTone(status)} dot pulse={working}>{FUTURE_LABEL[status] ?? status}</Pill>}
         </div>
         <div className="mt-3 h-[38px] text-[12.5px] text-text-2 line-clamp-2 break-words">
-          {f.disqualified ? <span className="text-ember">{f.disqualified}</span> : working || status === 'verifying' ? <span className="inline-flex items-start gap-1.5"><span className="mt-1 size-1.5 shrink-0 rounded-full bg-frost blink" />{f.lastAction ?? last?.text ?? 'Starting…'}</span> : f.summary ?? f.lastAction ?? (status === 'forking' ? 'Forking from the checkpoint…' : '')}
+          {f.disqualified ? <span className="text-ember">{f.disqualified}</span> : working || status === 'verifying' ? <span className="inline-flex items-start gap-1.5"><span className="mt-1 size-1.5 shrink-0 rounded-full bg-frost blink" />{f.lastAction ?? last?.text ?? 'Starting…'}</span> : status === 'waiting' ? <span className="text-muted">Waits for the future before it to finish.</span> : f.summary ?? f.lastAction ?? (status === 'forking' ? 'Forking from the checkpoint…' : '')}
         </div>
         <div className="mt-3 grid grid-cols-4 gap-2 text-[12px]">
           <Metric label="Repro" value={f.reproOk === null || f.reproOk === undefined ? '–' : f.reproOk ? <IconCheck size={14} className="text-green" /> : <IconX size={14} className="text-ember" />} />
@@ -235,7 +243,7 @@ function FutureCard({ f, name, intent, isWinner, code }: { f: FutureView & { act
           <Metric label="Score" value={f.disqualified ? <IconBan size={14} className="text-ember" /> : f.scoreTotal != null ? <span className="tnum font-semibold">{f.scoreTotal.toFixed(0)}</span> : '–'} />
         </div>
         <div className="mt-3 h-1 rounded-full bg-surface-3 overflow-hidden" aria-hidden="true">
-          <div className={`h-full rounded-full transition-all duration-500 ${['passed', 'winner'].includes(status) ? 'bg-green' : ['failed', 'disqualified'].includes(status) ? 'bg-ember' : 'bg-frost'}`} style={{ width: `${['passed', 'failed', 'winner', 'disqualified'].includes(status) ? 100 : Math.min(95, ((f.toolCalls ?? 0) / 30) * 100 + 4)}%` }} />
+          <div className={`h-full rounded-full transition-all duration-500 ${['passed', 'winner'].includes(status) ? 'bg-green' : ['failed', 'disqualified'].includes(status) ? 'bg-ember' : 'bg-frost'}`} style={{ width: `${status === 'waiting' || status === 'skipped' ? 0 : ['passed', 'failed', 'winner', 'disqualified'].includes(status) ? 100 : Math.min(95, ((f.toolCalls ?? 0) / expectedCalls) * 100 + 4)}%` }} />
         </div>
         <div className="mt-2 flex justify-between text-[11.5px] text-muted tnum"><span>{f.toolCalls ?? 0} tool calls</span><span>{compact(f.tokens ?? 0)} tokens</span></div>
       </button>
@@ -286,11 +294,11 @@ function ResultPanel({ detail, futures, winner, names, share, reload }: { detail
   }, [detail.id, reload, toast]);
 
   if (!winner) {
-    const best = [...futures].filter((f) => !f.disqualified).sort((a, b) => (b.scoreTotal ?? 0) - (a.scoreTotal ?? 0))[0];
+    const best = [...futures].filter((f) => !f.disqualified && f.status !== 'skipped').sort((a, b) => (b.scoreTotal ?? 0) - (a.scoreTotal ?? 0))[0];
     return (
       <Card className="p-5">
         <h2 className="font-semibold text-[16px]">No future passed every check</h2>
-        <p className="text-text-2 mt-1 text-[13.5px]">None of the {futures.length} futures fixed the reproduction without breaking other tests.{best ? ` The closest was future ${best.n} (${names[best.strategy] ?? best.strategy}); its diff and test output are in its card.` : ''} Try a sharper reproduction command or more futures.</p>
+        <p className="text-text-2 mt-1 text-[13.5px]">None of the {futures.filter((f) => f.status !== 'skipped').length} futures that ran fixed the reproduction without breaking other tests.{best ? ` The closest was future ${best.n} (${names[best.strategy] ?? best.strategy}); its diff and test output are in its card.` : ''} Try a sharper reproduction command or more futures.</p>
       </Card>
     );
   }
@@ -306,7 +314,7 @@ function ResultPanel({ detail, futures, winner, names, share, reload }: { detail
           <div className="flex flex-wrap gap-2">
             {detail.prUrl ? <a href={detail.prUrl} target="_blank" rel="noreferrer noopener"><Button variant="primary" icon={<IconExternal size={15} />}>View pull request</Button></a>
               : detail.local ? <a href={`/api/runs/${detail.id}/patch`}><Button variant="primary" icon={<IconDownload size={15} />}>Download patch</Button></a>
-              : <Button variant="primary" onClick={ship} loading={shipping} disabled={winner.destroyed} icon={<IconPR size={15} />}>{winner.destroyed ? 'Winner cleaned up' : 'Open pull request'}</Button>}
+              : <Button variant="primary" onClick={ship} loading={shipping} icon={<IconPR size={15} />}>Open pull request</Button>}
             {detail.report && <Button onClick={() => copy(detail.report!, 'Report copied')} icon={<IconCopy size={14} />}>Copy report</Button>}
           </div>
         )}
@@ -339,7 +347,7 @@ function EvidenceTile({ ok, title, body }: { ok: boolean; title: string; body: R
 }
 
 function Scorecard({ futures, names, winner, summary }: { futures: FutureView[]; names: Record<string, string>; winner: number | null; summary?: string }) {
-  const ranked = [...futures].sort((a, b) => (a.rank ?? 99) - (b.rank ?? 99));
+  const ranked = futures.filter((f) => f.status !== 'skipped').sort((a, b) => (a.rank ?? 99) - (b.rank ?? 99));
   return (
     <Card className="overflow-hidden h-fit">
       <div className="px-5 pt-4 pb-3 border-b border-line">

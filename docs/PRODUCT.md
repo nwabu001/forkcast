@@ -1,8 +1,8 @@
 # Forkcast: product spec
 
-**One line:** Forkcast fixes a bug in five parallel futures at once, each in its own forked Sprite, proves which future passes the tests, and opens a pull request with the winner.
+**One line:** Forkcast fixes a bug in several futures, each in its own Sprite forked from the same checkpoint, proves which future passes the tests, and opens a pull request with the winner.
 
-**Tagline:** Every bug, fixed in parallel futures. Merge the one that passes.
+**Tagline:** Every bug, fixed in forked futures. Merge the one that passes.
 
 ## The problem
 Coding agents make one attempt in one context. When the attempt is wrong you find out late, retry by hand, and still can't tell whether the fix is the right one. Teams also hesitate to give agents a real environment, because that usually means putting API keys and repo tokens on the agent's machine.

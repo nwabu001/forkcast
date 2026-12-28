@@ -71,7 +71,7 @@ save("favicon.svg", svg(64,64,fav))
 
 # Social card 1200x630
 d1,_ = text_path("forkcast", 96, 300, 300)
-d2,_ = text_path("Every bug, fixed in parallel futures.", 44, 96, 430, -0.01)
+d2,_ = text_path("Every bug, fixed in forked futures.", 44, 96, 430, -0.01)
 d3,_ = text_path("Merge the one that passes.", 44, 96, 488, -0.01)
 og = f'''<defs><radialGradient id="ogbg" cx="80%" cy="10%" r="90%"><stop offset="0" stop-color="#14304A"/><stop offset="1" stop-color="{INK}"/></radialGradient></defs>
 <rect width="1200" height="630" fill="url(#ogbg)"/>''' + mark("#FFFFFF","#56637A",INK,"g",96,180,2.9) + \

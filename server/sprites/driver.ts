@@ -8,21 +8,18 @@ export interface ExecOptions { cwd?: string; timeoutMs?: number; env?: Record<st
 export interface SpriteDriver {
   readonly kind: 'local' | 'sprites';
   exists(name: string): Promise<boolean>;
+  /** Names of the Sprites that start with a prefix. */
+  list(prefix: string): Promise<string[]>;
   create(name: string): Promise<void>;
   exec(name: string, cmd: string, opts?: ExecOptions): Promise<ExecResult>;
   readFile(name: string, path: string): Promise<string>;
   writeFile(name: string, path: string, content: string | Uint8Array): Promise<void>;
   checkpoint(name: string, comment: string): Promise<string>;
   fork(source: string, checkpointId: string, newName: string): Promise<void>;
+  /** Remove a Sprite and wait until it no longer counts toward the plan's limit. */
   destroy(name: string): Promise<void>;
-  /** Limit outbound traffic to these domains. A no-op where the platform can't do it. */
-  restrictEgress(name: string, domains: string[]): Promise<void>;
+  /** Close outbound traffic except package registries. Forks inherit it. A no-op where the platform can't do it. */
+  restrictEgress(name: string): Promise<void>;
 }
-
-/** Package registries a fork may still reach, so installs keep working while everything else is closed. */
-export const FORK_EGRESS = [
-  'registry.npmjs.org', 'registry.yarnpkg.com', 'pypi.org', 'files.pythonhosted.org',
-  'proxy.golang.org', 'sum.golang.org', 'index.crates.io', 'static.crates.io', 'rubygems.org',
-];
 
 export const REPO_DIR = 'repo';

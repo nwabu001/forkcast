@@ -1,16 +1,24 @@
 # Forkcast: architecture
 
+> **As built, Dec 28.** The plan below still holds, with these differences:
+> - **Lanes.** Futures run in `max(1, FORKCAST_MAX_SPRITES − 2)` lanes. The default of 3 Sprites, Fly's Free plan, gives one lane: fork → work → verify → save the diff and changed files → remove the Sprite → next. `Engine.race` and `Engine.runFuture`.
+> - **The winner's Sprite isn't kept.** Changed files are saved in SQLite at verification, so a pull request can be opened any time later.
+> - **Model.** `server/model/openrouter.ts` (default, free models), `gemini.ts`, `anthropic.ts`, all behind `ModelClient`. `limits.ts` paces calls, retries short limits and turns a daily limit into `QuotaError`, which ends the forecast early with the evidence so far. `pipeline/requests.ts` shares one request budget between futures and the judge.
+> - **Not always on.** A 15-minute keep-awake lease is renewed during a forecast (`sprites/awake.ts`). The label watcher is off by default.
+> - **Clean start.** Leftover `fc-*` Sprites are removed before a run. A new commit gets a new base Sprite, because the old one's network is already closed.
+> - **Public replay.** `server/export.ts` writes finished forecasts as static files. The `share` service is optional.
+
 ## Pieces
 ```
                       Fly.io Sprites gateway (connectors hold every key)
              ┌──────────────┬──────────────────┬───────────────────────┐
-             │ Anthropic    │ GitHub           │ Custom API: Sprites   │  (+ optional Pinecone,
+             │ OpenRouter   │ GitHub           │ Custom API: Sprites   │  (+ optional Pinecone,
              │ (model)      │ (issues, PRs,    │ API, scoped token     │   Deepgram, Box, Slack)
              │              │  tarballs)       │ (fc- prefix only)     │
              └──────▲───────┴────────▲─────────┴───────────▲───────────┘
                     │                │                     │
         ┌───────────┴────────────────┴─────────────────────┴──────────┐
-        │  Sprite "forkcast" (always on)                               │
+        │  Sprite "forkcast" (awake only while a forecast runs)        │
         │  orchestrator (Node 22, Hono) + SQLite + dashboard (React)   │
         │  service "http" on :8080  → https://forkcast-xxxx.sprites.app│
         └───────┬───────────────────────────────────────┬─────────────┘
@@ -36,12 +44,12 @@ Each fork is a pure "hands" computer. The orchestrator holds the model conversat
 ## Connectors
 | Connector | Used for | Access policy |
 |---|---|---|
-| Anthropic | Agent loops and judge (`POST /v1/messages`) | name prefix `forkcast` exactly (only the orchestrator) |
+| OpenRouter or Google Gemini | Agent loops and judge | name prefix `forkcast` exactly (only the orchestrator) |
 | GitHub | List repos/issues, read issue text, download tarball, create blobs/tree/commit/ref, open PR, comment | name prefix `forkcast` |
-| Custom API "sprites-api" | Wraps `https://api.sprites.dev` with a **scoped Sprites token** (`name_prefix: "fc-"`, `max_sprites: 20`, actions create/read/exec/fs/checkpoint/restore/fork/destroy, long ttl) | name prefix `forkcast` |
+| Custom API "sprites-api" | Wraps `https://api.sprites.dev` with a **scoped Sprites token** (`name_prefix: "fc-"`, `max_sprites: 80`, actions as in HANDOVER.md, a ttl) | name prefix `forkcast` |
 | Optional: Pinecone, Deepgram, Box, Slack | Partner add-ons | name prefix `forkcast` |
 
-The orchestrator discovers connection ids at start-up with `GET https://api.sprites.dev/v1/gateway/list` and caches `gateway_base_url` per provider. Nothing is hard-coded except provider names.
+The orchestrator discovers connection ids at start-up with `GET http://sprite.internal/v1/gateway/list` and caches `gateway_base_url` per provider. Nothing is hard-coded except provider names.
 
 **Fallback** if the Custom API connector can't wrap the Sprites API: put the same scoped child token in `SPRITES_TOKEN` on the orchestrator only. The README must then say so honestly. Check this first on Dec 26 (BUILD-PLAN Day 1).
 
@@ -52,7 +60,7 @@ The orchestrator discovers connection ids at start-up with `GET https://api.spri
 2. **reproduce**: run the reproduction command (from the issue, the form, or the detected test command). Save the failing output. If nothing fails, stop with "Could not reproduce" and show the output.
 3. **checkpoint**: Sprites checkpoint of the base; store its id with the cache key.
 4. **fork**: fork the checkpoint N times, names `fc-<runId>-f<n>`. Apply an egress policy allowing only package registries.
-5. **race**: N agent loops in parallel (Promise pool). Each gets: the issue text, the repro output, a repo map (file tree + top-level symbols), the strategy prompt, and tools.
+5. **race**: N agent loops, as many at a time as there are lanes. Each gets: the issue text, the repro output, a repo map (file tree + top-level symbols), the strategy prompt, and tools.
 6. **verify**: in each fork that says it is done (or hits its budget): run test, repro and lint commands; collect exit codes, pass/fail counts (parse common reporters: Jest/Vitest/Mocha JSON, pytest junit, `go test -json`, else exit code), `git diff --stat` and `git diff`.
 7. **judge**: deterministic score + one model call that sees every candidate's diff and evidence and returns strict JSON. Winner = highest total among candidates whose tests and repro pass. If none pass, report "No green future" with the best attempt.
 8. **ship**: for the winner, read changed files from the fork, then through GitHub: create blobs → tree (base_tree = commit sha) → commit → ref `forkcast/<issue-or-run>` → PR (draft in Auto mode) with the Forecast report as the body. Optional issue comment.
@@ -93,7 +101,7 @@ Loop limits per future: max tool calls (default 40), max tokens (default 300k), 
 
 ## Security
 - No secret on any Sprite. Every connector's policy names only the orchestrator; fork Sprites get no connector access.
-- The Sprites token behind the Custom API connector is a scoped child: it can only touch Sprites named `fc-*`, at most 20 of them.
+- The Sprites token behind the Custom API connector is a scoped child: it can only touch Sprites named `fc-*`, with a limit on how many it may ever create.
 - Forks: egress allow list = npm, PyPI, Go proxy, crates.io, GitHub release downloads. Nothing else.
 - Repo content and issue text are untrusted input to the model. The system prompt says so; tools can't reach the network or the orchestrator; ship is a fixed code path, never a model-chosen action.
 - Dashboard: Sprite URL is org-private by default. Only `/s/:shareToken` pages are served when public mode is on (a setting), and they never show code for private repos.
@@ -113,7 +121,7 @@ server/
   agent/              tools.ts, prompts.ts, strategies.ts
   pipeline/           prepare.ts (unpack, toolchain, repo map), evidence.ts (test parsing, anti-cheat, scoring), report.ts
   integrations/       github.ts, box.ts
-  model/              anthropic.ts, mock.ts + mock-scripts.ts (tests only), types.ts
+  model/              openrouter.ts, gemini.ts, anthropic.ts, limits.ts, mock.ts + mock-scripts.ts (tests only), types.ts
 web/src/              React dashboard: pages/, components/, lib/
 demo/forkcast-demo-shop   sample repository with three seeded bugs
 sprite/               setup.sh, spike.sh
@@ -122,4 +130,4 @@ qa/                   test-gate results and screenshots; qa/tools scripts
 deck/ media/          slides (PDF + PNG) and the demo video draft
 ```
 
-Differences from the plan: no Hono/React Router split by package (one package); SQLite is Node's built-in `node:sqlite`; the dashboard uses CSS animation instead of Framer Motion; the watcher runs inside the engine process (the Sprite is always on) instead of a scheduled Automation.
+Differences from the plan: no Hono/React Router split by package (one package); SQLite is Node's built-in `node:sqlite`; the dashboard uses CSS animation instead of Framer Motion; the watcher runs inside the engine process (while the Sprite is awake) instead of a scheduled Automation.

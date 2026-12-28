@@ -4,18 +4,25 @@ import fs from 'node:fs';
 import path from 'node:path';
 import type { App } from './app.ts';
 import { UserError, ACTIVE, type RunRow, type FutureRow, type RepoRow } from './engine.ts';
-import { ConnectorMissingError } from './gateway.ts';
+import { ConnectorMissingError, findConnection } from './gateway.ts';
+import type { ModelKind } from './config.ts';
+import { QuotaError } from './model/limits.ts';
 import { HttpError } from './util.ts';
 import { readSettings, writeSettings } from './settings.ts';
 import type { Watcher } from './watcher.ts';
 
-const WEB_DIST = path.resolve(import.meta.dirname, '../web/dist');
+export const WEB_DIST = path.resolve(import.meta.dirname, '../web/dist');
 const DEMO_REPO = path.resolve(import.meta.dirname, '../demo/forkcast-demo-shop');
-const VERSION = '1.0.0';
+export const VERSION = '1.0.0';
 
 /** What each connector does for Forkcast, shown on the Connectors page. */
+const MODEL_CONNECTOR: Record<ModelKind, { provider: string; label: string }> = {
+  openrouter: { provider: 'openrouter', label: 'OpenRouter' },
+  gemini: { provider: 'gemini', label: 'Google Gemini' },
+  anthropic: { provider: 'anthropic', label: 'Anthropic' },
+  mock: { provider: 'openrouter', label: 'OpenRouter' },
+};
 const CONNECTOR_PURPOSE: Record<string, { label: string; purpose: string; required: boolean }> = {
-  anthropic: { label: 'Anthropic', purpose: 'The model behind every future and the judge.', required: true },
   github: { label: 'GitHub', purpose: 'Reads issues and code, opens pull requests and comments.', required: true },
   'sprites-api': { label: 'Sprites API (Custom API)', purpose: 'Creates, checkpoints, forks and removes the futures, with a token that only reaches Sprites named fc-*.', required: true },
   box: { label: 'Box', purpose: 'Gives futures your team\'s specs and archives every Forecast report.', required: false },
@@ -23,6 +30,7 @@ const CONNECTOR_PURPOSE: Record<string, { label: string; purpose: string; requir
 
 function errorResponse(c: Context, e: unknown) {
   if (e instanceof UserError) return c.json({ error: e.message }, 400);
+  if (e instanceof QuotaError) return c.json({ error: e.message }, 429);
   if (e instanceof ConnectorMissingError) return c.json({ error: e.message, provider: e.provider }, 424);
   if (e instanceof HttpError && (e.status === 401 || e.status === 403) && /GitHub/.test(e.message)) return c.json({ error: 'GitHub refused the request. Check that the GitHub connector is set up and can reach this repository.', provider: 'github' }, 424);
   if (e instanceof HttpError) return c.json({ error: e.status === 404 ? 'GitHub could not find that repository or issue, or the connector has no access to it.' : e.message }, e.status === 404 ? 404 : 502);
@@ -30,13 +38,13 @@ function errorResponse(c: Context, e: unknown) {
   return c.json({ error: (e as Error).message ?? 'Something went wrong.' }, 500);
 }
 
-function runSummary(app: App, r: RunRow) {
+export function runSummary(app: App, r: RunRow) {
   const repo = app.db.prepare('SELECT full_name, source FROM repos WHERE id = ?').get(r.repo_id) as { full_name: string; source: string };
   const futures = app.db.prepare('SELECT n, strategy, status FROM futures WHERE run_id = ? ORDER BY n').all(r.id) as { n: number; strategy: string; status: string }[];
   return {
     id: r.id, repo: repo.full_name, local: repo.source !== 'github', issueNumber: r.issue_number, title: r.title, status: r.status, detail: r.phase_detail,
     futures: r.futures, results: futures.map((f) => f.status), winner: r.winner_future_id, prUrl: r.pr_url, costUsd: r.cost_usd,
-    tokens: r.tokens_in + r.tokens_out, createdAt: r.created_at, startedAt: r.started_at, finishedAt: r.finished_at, model: r.model, shareToken: r.share_token,
+    tokens: r.tokens_in + r.tokens_out, createdAt: r.created_at, startedAt: r.started_at, finishedAt: r.finished_at, model: r.model, requests: r.requests, shareToken: r.share_token,
   };
 }
 
@@ -51,13 +59,13 @@ function futureView(f: FutureRow, opts: { code: boolean }) {
   };
 }
 
-function runDetail(app: App, r: RunRow, opts: { code: boolean; share: boolean }) {
+export function runDetail(app: App, r: RunRow, opts: { code: boolean; share: boolean }) {
   const repo = app.db.prepare('SELECT * FROM repos WHERE id = ?').get(r.repo_id) as unknown as RepoRow & { private: number };
   const code = opts.code && !(opts.share && repo.private);
   return {
     ...runSummary(app, r), prompt: opts.share && repo.private ? '' : r.prompt, reproCmd: r.repro_cmd, testCmd: r.test_cmd,
     reproOutput: code ? r.repro_output : null, baseline: r.baseline_json ? JSON.parse(r.baseline_json) : null, checkpointId: r.checkpoint_id,
-    baseSprite: r.base_sprite, commitSha: r.commit_sha, shipMode: r.ship_mode, error: r.error, report: code ? r.report : null, hasPatch: Boolean(r.patch),
+    baseSprite: r.base_sprite, commitSha: r.commit_sha, shipMode: r.ship_mode, error: r.error, budget: JSON.parse(r.budget_json), lanes: r.lanes, servedBy: r.served_by, report: code ? r.report : null, hasPatch: Boolean(r.patch),
     privateRepo: Boolean(repo.private), simulated: (r.model ?? '').startsWith('Simulated'), driver: r.driver, context: r.context_json ? JSON.parse(r.context_json) : null,
     futuresDetail: app.engine.futures(r.id).map((f) => futureView(f, { code })),
     strategies: app.engine.strategies().map((s) => ({ id: s.id, name: s.name, intent: s.intent })),
@@ -85,7 +93,7 @@ function events(app: App, c: Context, runId: string) {
   });
 }
 
-function indexHtml(meta?: { title: string; description: string; url?: string; image?: string }) {
+export function indexHtml(meta?: { title: string; description: string; url?: string; image?: string }) {
   const file = path.join(WEB_DIST, 'index.html');
   if (!fs.existsSync(file)) return '<!doctype html><title>Forkcast</title><p>The dashboard is not built yet. Run <code>npm run build</code>.</p>';
   let html = fs.readFileSync(file, 'utf8');
@@ -100,6 +108,12 @@ function indexHtml(meta?: { title: string; description: string; url?: string; im
     if (meta.image) html = html.replace(/(<meta property="og:image" content=")[^"]*/g, `$1${esc(meta.image)}`).replace(/(<meta name="twitter:image" content=")[^"]*/g, `$1${esc(meta.image)}`);
   }
   return html;
+}
+
+export function shareMeta(app: App, r: RunRow) {
+  const futures = app.engine.futures(r.id).filter((f) => f.status !== 'skipped');
+  const green = futures.filter((f) => f.status === 'passed' || f.status === 'winner').length;
+  return { title: `${r.title} · Forkcast`, description: `${futures.length} futures tried to fix this bug${r.driver === 'sprites' ? ' on Fly.io Sprites' : ''}; ${green} passed. Watch the replay.` };
 }
 
 function staticFiles(h: Hono) {
@@ -137,8 +151,7 @@ function shareRoutes(app: App, h: Hono) {
     const r = find(c.req.param('token'));
     const base = app.cfg.publicUrl;
     if (!r) return c.html(indexHtml({ title: 'Forkcast', description: 'This forecast is not shared.' }), 404);
-    const green = app.engine.futures(r.id).filter((f) => f.status === 'passed' || f.status === 'winner').length;
-    return c.html(indexHtml({ title: `${r.title} · Forkcast`, description: `${r.futures} futures raced to fix this bug on Fly.io Sprites; ${green} passed. Watch the replay.`, url: base ? `${base}/s/${r.share_token}` : undefined, image: base ? `${base}/og-image.png` : undefined }));
+    return c.html(indexHtml({ ...shareMeta(app, r), url: base ? `${base}/s/${r.share_token}` : undefined, image: base ? `${base}/og-image.png` : undefined }));
   });
 }
 
@@ -149,7 +162,7 @@ export function adminApp(app: App, watcher?: Watcher) {
   h.get('/healthz', (c) => c.json({ ok: true, version: VERSION }));
 
   h.get('/api/meta', (c) => c.json({
-    version: VERSION, model: app.model.label, simulated: app.model.simulated, driver: app.driver.kind, publicUrl: app.cfg.publicUrl || null,
+    version: VERSION, model: app.model.label, simulated: app.model.simulated, free: app.model.free, driver: app.driver.kind, maxSprites: app.cfg.maxSprites, lanes: app.engine.lanes(), publicUrl: app.cfg.publicUrl || null,
     watcher: watcher ? { lastRun: watcher.lastRun ?? null, lastError: watcher.lastError ?? null } : null,
   }));
 
@@ -266,19 +279,20 @@ export function adminApp(app: App, watcher?: Watcher) {
 
   h.get('/api/connectors', async (c) => {
     const list = await app.gw.list().then((l) => ({ ok: true as const, l }), (e: Error) => ({ ok: false as const, error: e.message }));
-    const known = Object.keys(CONNECTOR_PURPOSE);
-    const rows = known.map((p) => {
-      const hit = list.ok ? list.l.find((x) => x.provider === p || x.name === p || (p === 'sprites-api' && x.provider === 'custom_api' && /sprites/i.test(x.name ?? ''))) : undefined;
+    const model = MODEL_CONNECTOR[app.cfg.model];
+    const wanted = { [model.provider]: { label: model.label, purpose: 'The model behind every future and the judge, called with your own key.', required: true }, ...CONNECTOR_PURPOSE };
+    const rows = Object.entries(wanted).map(([p, about]) => {
+      const hit = list.ok ? findConnection(list.l, p) : undefined;
       let configured = Boolean(hit?.configured);
       if (p === 'sprites-api' && app.driver.kind === 'local') configured = true;
-      if (p === 'anthropic' && app.model.simulated) configured = true;
       const note = p === 'sprites-api' && app.driver.kind === 'local' ? 'Local mode: folders stand in for Sprites.'
-        : p === 'anthropic' && app.model.simulated ? 'Simulated model in use.'
+        : p === model.provider && app.model.simulated ? 'Simulated model in use, so this isn’t called.'
+        : p === model.provider && app.model.free ? `Uses ${app.model.label}, which costs nothing within the provider's daily limit.`
         : p === 'github' && !configured && app.cfg.driver === 'local' ? 'Local mode without GITHUB_TOKEN: public repositories can be read, but no pull requests can be opened.' : null;
-      return { provider: p, ...CONNECTOR_PURPOSE[p], configured, setupUrl: hit?.setupUrl ?? null, note };
+      return { provider: p, ...about, configured, setupUrl: hit?.setupUrl ?? null, note };
     });
     const others = list.ok ? list.l.filter((x) => x.configured && !rows.some((r) => r.provider === x.provider || r.provider === x.name)).map((x) => ({ provider: x.provider, label: x.name ?? x.provider })) : [];
-    return c.json({ gateway: list.ok ? 'ok' : 'unreachable', gatewayError: list.ok ? null : list.error, viaGateway: app.cfg.driver === 'sprites', rows, others });
+    return c.json({ gateway: list.ok ? 'ok' : 'unreachable', gatewayError: list.ok ? null : list.error, viaGateway: app.cfg.driver === 'sprites', tokenFallback: app.cfg.driver === 'sprites' && Boolean(app.cfg.spritesToken), rows, others });
   });
 
   shareRoutes(app, h);
@@ -296,6 +310,6 @@ export function shareApp(app: App) {
   staticFiles(h);
   h.get('/api/meta', (c) => c.json({ version: VERSION, share: true, model: app.model.label, simulated: app.model.simulated }));
   h.all('/api/*', (c) => c.json({ error: 'This address only shows shared forecasts.' }, 403));
-  h.get('*', (c) => c.html(indexHtml({ title: 'Forkcast · every bug, fixed in parallel futures', description: 'Forkcast forks a Fly.io Sprite into several futures that race to fix a bug against the real tests, then opens a pull request with the winner.' })));
+  h.get('*', (c) => c.html(indexHtml({ title: 'Forkcast · every bug, fixed in forked futures', description: 'Forkcast forks a Fly.io Sprite into several futures that each try to fix a bug against the real tests, then opens a pull request with the winner.' })));
   return h;
 }

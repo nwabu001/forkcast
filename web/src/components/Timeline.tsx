@@ -4,7 +4,7 @@ import type { Status } from '../lib/api';
 export interface Lane { n: number; name: string; status: string; progress: number; score?: number | null }
 
 const color = (s: string) =>
-  s === 'winner' || s === 'passed' ? 'var(--green)' : s === 'failed' || s === 'disqualified' ? 'var(--ember)' : s === 'verifying' ? 'var(--amber)' : s === 'forking' || s === 'ready' ? 'var(--violet)' : 'var(--frost)';
+  s === 'waiting' || s === 'skipped' ? 'var(--branch)' : s === 'winner' || s === 'passed' ? 'var(--green)' : s === 'failed' || s === 'disqualified' ? 'var(--ember)' : s === 'verifying' ? 'var(--amber)' : s === 'forking' || s === 'ready' ? 'var(--violet)' : 'var(--frost)';
 
 /**
  * The forecast drawn as the logo, alive: the reproduced bug on the left, one checkpoint, and a branch per future.
@@ -27,8 +27,9 @@ export function Timeline({ status, lanes, checkpoint, winner }: { status: Status
   return (
     <svg viewBox={`0 0 ${W} ${H}`} className="w-full h-auto block" role="img" aria-label={`Forecast timeline: ${lanes.length} futures${winner ? `, future ${winner} won` : ''}`}>
       <defs>
-        <linearGradient id="tl-win" x1="0" x2="1" y1="0" y2="0"><stop offset="0" stopColor="#0E9F6E" /><stop offset="1" stopColor="#3EE3A0" /></linearGradient>
-        <filter id="tl-glow" x="-20%" y="-50%" width="140%" height="200%"><feGaussianBlur stdDeviation="5" result="b" /><feMerge><feMergeNode in="b" /><feMergeNode in="SourceGraphic" /></feMerge></filter>
+        {/* Sized by the drawing, not the shape: the middle lane is a flat line, and a flat shape has no box to size by. */}
+        <linearGradient id="tl-win" gradientUnits="userSpaceOnUse" x1={forkX} x2={endX} y1="0" y2="0"><stop offset="0" stopColor="#0E9F6E" /><stop offset="1" stopColor="#3EE3A0" /></linearGradient>
+        <filter id="tl-glow" filterUnits="userSpaceOnUse" x="0" y="-20" width={W} height={H + 40}><feGaussianBlur stdDeviation="5" result="b" /><feMerge><feMergeNode in="b" /><feMergeNode in="SourceGraphic" /></feMerge></filter>
         <pattern id="tl-grid" width="24" height="24" patternUnits="userSpaceOnUse"><path d="M24 0H0V24" fill="none" stroke="var(--line)" strokeWidth="1" opacity=".55" /></pattern>
       </defs>
       <rect width={W} height={H} fill="url(#tl-grid)" opacity=".5" />
@@ -53,7 +54,7 @@ export function Timeline({ status, lanes, checkpoint, winner }: { status: Status
         const px = bendX + (endX - bendX) * Math.min(1, Math.max(0.02, l.progress));
         return (
           <g key={l.n} style={{ animationDelay: `${i * 80}ms` }}>
-            <path d={path} fill="none" stroke="var(--branch)" strokeWidth={compact ? 3 : 3.5} strokeLinecap="round" opacity=".55" className="draw" style={{ ['--len' as string]: 1200, animationDelay: `${i * 80}ms` }} />
+            <path d={path} fill="none" stroke="var(--branch)" strokeWidth={compact ? 3 : 3.5} strokeLinecap="round" opacity={l.status === 'waiting' || l.status === 'skipped' ? '.3' : '.55'} strokeDasharray={l.status === 'skipped' ? '2 8' : undefined} className={l.status === 'skipped' ? undefined : 'draw'} style={{ ['--len' as string]: 1200, animationDelay: `${i * 80}ms` }} />
             {(working || l.status === 'verifying') && <path d={`M${bendX} ${y} H${px}`} stroke={c} strokeWidth={compact ? 3 : 3.5} strokeLinecap="round" fill="none" />}
             {working && <path d={`M${px} ${y} H${endX}`} stroke={c} strokeWidth={2} fill="none" className="flow" opacity=".7" />}
             {['passed', 'failed', 'winner', 'disqualified'].includes(l.status) && (
@@ -65,8 +66,8 @@ export function Timeline({ status, lanes, checkpoint, winner }: { status: Status
             <circle cx={endX} cy={y} r={isWin ? (compact ? 9 : 11) : compact ? 6 : 7.5} fill={['passed', 'winner'].includes(l.status) ? (isWin ? 'url(#tl-win)' : 'var(--green)') : ['failed', 'disqualified'].includes(l.status) ? 'var(--ember)' : 'var(--surface)'} stroke={c} strokeWidth={2.5} />
             {isWin && <circle cx={endX} cy={y} r={compact ? 3 : 4} fill="var(--bg)" />}
             {/* labels */}
-            <text x={bendX + 8} y={y - (compact ? 7 : 9)} fontSize={fontMain} fontWeight={isWin ? 650 : 500} fill={isWin ? 'var(--green)' : 'var(--text-2)'}>
-              {compact ? `${l.n}` : `${l.n} · ${l.name}`}
+            <text x={bendX + 8} y={y - (compact ? 7 : 9)} fontSize={fontMain} fontWeight={isWin ? 650 : 500} fill={isWin ? 'var(--green)' : l.status === 'waiting' || l.status === 'skipped' ? 'var(--muted)' : 'var(--text-2)'}>
+              {compact ? `${l.n}` : `${l.n} · ${l.name}${l.status === 'waiting' ? ' · waiting' : l.status === 'skipped' ? ' · not run' : ''}`}
             </text>
             {!compact && l.score != null && ['passed', 'winner', 'failed'].includes(l.status) && (
               <text x={endX - 18} y={y - 10} fontSize={12} textAnchor="end" fill="var(--muted)" className="tnum">{l.score.toFixed(0)}</text>

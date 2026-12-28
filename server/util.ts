@@ -1,6 +1,12 @@
 import crypto from 'node:crypto';
 
-export const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
+/** Wait, but wake up straight away (with an AbortedError) when the forecast is cancelled. */
+export const sleep = (ms: number, signal?: AbortSignal) => new Promise<void>((resolve, reject) => {
+  if (signal?.aborted) return reject(new AbortedError());
+  const onAbort = () => { clearTimeout(t); reject(new AbortedError()); };
+  const t = setTimeout(() => { signal?.removeEventListener('abort', onAbort); resolve(); }, ms);
+  signal?.addEventListener('abort', onAbort, { once: true });
+});
 
 export function id(prefix = ''): string {
   return prefix + crypto.randomBytes(6).toString('base64url').replace(/[-_]/g, 'x').toLowerCase();
@@ -41,18 +47,26 @@ export async function retry<T>(fn: () => Promise<T>, opts: { tries?: number; bas
       last = e;
       const retryable = opts.isRetryable ? opts.isRetryable(e) : (e as { retryable?: boolean }).retryable !== false;
       if (!retryable || i === tries - 1) break;
-      await sleep((opts.baseMs ?? 500) * 2 ** i);
+      await sleep((e as { retryAfterMs?: number }).retryAfterMs ?? (opts.baseMs ?? 500) * 2 ** i, opts.signal);
     }
   }
   throw last;
 }
 
 export class HttpError extends Error {
-  status: number; body: string; retryable: boolean;
-  constructor(status: number, body: string, what: string) {
+  status: number; body: string; retryable: boolean; retryAfterMs?: number;
+  constructor(status: number, body: string, what: string, retryAfterMs?: number) {
     super(`${what} failed with HTTP ${status}: ${body.slice(0, 300)}`);
-    this.status = status; this.body = body; this.retryable = status === 429 || status >= 500;
+    this.status = status; this.body = body; this.retryable = status === 429 || status >= 500; this.retryAfterMs = retryAfterMs;
   }
+}
+
+/** How long a 429 or 503 asks us to wait, from Retry-After (seconds or a date), capped at two minutes. */
+export function retryAfterMs(h: Headers): number | undefined {
+  const v = h.get('retry-after');
+  if (!v) return undefined;
+  const ms = /^\d+(\.\d+)?$/.test(v.trim()) ? Number(v) * 1000 : Date.parse(v) - Date.now();
+  return Number.isFinite(ms) ? Math.min(120_000, Math.max(0, ms)) : undefined;
 }
 
 export function slug(s: string): string {

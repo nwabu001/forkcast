@@ -25,7 +25,7 @@ const click = async (loc) => { const bb = await loc.boundingBox(); await p.mouse
 const card = (inner) => `data:text/html;charset=utf-8,${encodeURIComponent(`<html><body style="margin:0;height:100vh;display:grid;place-items:center;background:radial-gradient(circle at 75% 10%,#14304A,#0B1220 70%);font-family:Inter,sans-serif;color:#fff">${inner}</body></html>`)}`;
 
 // 1. Title card
-await p.goto(card(`<div style="text-align:center"><div style="width:180px;margin:0 auto">${logo}</div><div style="font-size:96px;font-weight:650;letter-spacing:-.03em;margin-top:24px">forkcast</div><div style="font-size:40px;color:#C9D3E3;margin-top:12px">Every bug, fixed in parallel futures.</div></div>`));
+await p.goto(card(`<div style="text-align:center"><div style="width:180px;margin:0 auto">${logo}</div><div style="font-size:96px;font-weight:650;letter-spacing:-.03em;margin-top:24px">forkcast</div><div style="font-size:40px;color:#C9D3E3;margin-top:12px">Every bug, fixed in forked futures.</div></div>`));
 await p.waitForTimeout(3200);
 // 2. Problem
 await p.goto(card(`<div style="text-align:center;max-width:1300px;font-size:58px;font-weight:600;line-height:1.25">AI coding agents get <span style="color:#F2685B">one shot</span> at a bug.<br/>What if they got <span style="color:#3EE3A0">five</span>, on five real computers, at once?</div>`));

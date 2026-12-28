@@ -16,6 +16,10 @@ describe('parseTestOutput', () => {
   it('reads node:test TAP', () => {
     expect(parseTestOutput(tap)).toEqual({ passed: 1, failed: 2, failing: ['split parts always add up to the bill', 'coupon is taken off before VAT'] });
   });
+  it('reads the spec output newer Node versions print', () => {
+    const r = parseTestOutput('✔ adds up (1.2ms)\n✖ coupon is taken off before VAT (3.049ms)\nℹ tests 2\nℹ pass 1\nℹ fail 1\n\n✖ failing tests:\n\ntest at a.js:1:1\n✖ coupon is taken off before VAT (3.049ms)');
+    expect(r).toEqual({ passed: 1, failed: 1, failing: ['coupon is taken off before VAT'] });
+  });
   it('reads Jest', () => {
     const r = parseTestOutput('  ✕ adds tax (3 ms)\n  ✓ works\nTests:       1 failed, 11 passed, 12 total');
     expect(r).toEqual({ passed: 11, failed: 1, failing: ['adds tax'] });
