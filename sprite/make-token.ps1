@@ -12,5 +12,5 @@ $body = @{
 $made = Invoke-RestMethod -Method Post -Uri 'https://api.sprites.dev/v1/tokens' -ContentType 'application/json' -Body $body -Headers @{
   Authorization = "Bearer $root"; 'Sprites-Api-Version' = '2026-12-01'
 }
-Set-Clipboard -Value "Bearer $($made.token)"
-Write-Host "Copied. Paste it as the Authorization header value in the connector form. It expires $($made.expires_at)."
+Set-Clipboard -Value $made.token
+Write-Host "Copied. Paste it into 'Access token' in the connector form, which adds 'Bearer' itself. It expires $($made.expires_at)."
