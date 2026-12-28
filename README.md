@@ -3,8 +3,6 @@
 <p align="center"><b>Every bug, fixed in forked futures. Merge the one that passes.</b></p>
 
 <p align="center">
-  <a href="#">Live share page</a> ·
-  <a href="media/forkcast-demo-draft.mp4">Demo video</a> ·
   <a href="deck/forkcast-deck.pdf">Slides</a> ·
   Built for <a href="https://fly.io/hackmas/">Fly.io Hack-mas 2026</a>
 </p>
@@ -12,6 +10,8 @@
 ![Forkcast forecast view: three futures branch from one checkpoint, all pass, and the root-cause fix wins](qa/screenshots/turns-desktop-dark.png)
 
 <sub>A local test run with the scripted model, labelled as such on screen.</sub>
+
+> **Status, Dec 28:** complete and tested end to end locally, with the Sprites API and models simulated. The first run on real Sprites with a real model is next; its replay and video will be linked here.
 
 **Forkcast is an agent for Fly.io Sprites that fixes one bug several ways, each from the same checkpoint.** It reproduces the failure on a Sprite, checkpoints the whole computer, forks it into futures that each try a different strategy against the project's real test suite, and opens a pull request with the winner and the evidence. No API key ever lives on a Sprite: the model, GitHub, Box and the Sprites API itself are reached through Sprites connectors.
 
@@ -56,7 +56,7 @@ npm run build
 npm start            # dashboard on :8080, share pages on :8081
 ```
 
-Locally this uses folders in place of Sprites and a scripted model, so the whole flow works with no accounts: open http://localhost:8080 and press **Run the sample forecast**. The scripted model is for development and is labelled everywhere it's used. For a real one, set `OPENROUTER_API_KEY`, `GEMINI_API_KEY` or `ANTHROPIC_API_KEY`; see [.env.example](.env.example). To deploy on a Sprite, follow [HANDOVER.md](HANDOVER.md#3-nwabus-steps-accounts-connectors-deploy-posting-submitting) and run `sprite/setup.sh` inside the Sprite.
+Locally this uses folders in place of Sprites and a scripted model, so the whole flow works with no accounts: open http://localhost:8080 and press **Run the sample forecast**. The scripted model is for development and is labelled everywhere it's used. For a real one, set `OPENROUTER_API_KEY`, `GEMINI_API_KEY` or `ANTHROPIC_API_KEY`; see [.env.example](.env.example). To deploy, see [On a Sprite](#on-a-sprite).
 
 ```sh
 npm test             # engine end to end, plan limits, model adapters, API, parsers, anti-cheat, Sprites API calls
@@ -64,6 +64,13 @@ npm run typecheck
 npm run forkcast -- run owner/repo#123    # CLI, streams a forecast in the terminal
 npm run forkcast -- export <id> --out replay   # a finished forecast as a static site
 ```
+
+### On a Sprite
+
+1. In the Fly.io dashboard, open Sprites → Tokens and create a token limited to the name prefix `fc-`, at most 80 Sprites, with an expiry date.
+2. Under Connectors, add three, each limited to the Sprite name prefix `forkcast`: **OpenRouter** or **Google Gemini** with your own key, **GitHub**, and a **Custom API** named `sprites-api` with base URL `https://api.sprites.dev`, header prefix `Bearer` and the token from step 1.
+3. Create the Sprite: `fly sprites create --skip-console forkcast`, then cap its spending: `fly sprites spend-limit set forkcast 0.70`.
+4. Inside it (`fly sprites console -s forkcast`), clone this repository and run `bash sprite/spike.sh` to check the connectors, then `bash sprite/setup.sh`. For Gemini, put `FORKCAST_MODEL=gemini` before the second command.
 
 ## Use it
 
@@ -93,8 +100,8 @@ demo/          forkcast-demo-shop: the sample repository with three real bugs
 sprite/        setup.sh (deploy inside a Sprite), spike.sh (connector check)
 test/          Vitest suites
 qa/            test-gate results, screenshots at 375 and 1440 px, QA scripts
-deck/ media/   slides and the demo video draft
-docs/          product, architecture, design, rules, build plan
+deck/          slides
+docs/          product, architecture, design, Sprites API notes
 ```
 
 MIT licensed.

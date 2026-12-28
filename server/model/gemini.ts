@@ -21,7 +21,7 @@ export class GeminiModel implements ModelClient {
   readonly simulated = false;
   readonly provider = 'gemini';
   readonly label: string;
-  /** Assumes a key from a project without billing, which is what HANDOVER.md asks for. */
+  /** Assumes a key from a project without billing, where every request is free. */
   readonly free = true;
   private gw: Gateway; private pacer: Pacer; private baseMs?: number;
   constructor(gw: Gateway, modelId: string, o: { pacer?: Pacer; baseMs?: number } = {}) { this.gw = gw; this.label = modelId; this.pacer = o.pacer ?? new Pacer(PER_MINUTE); this.baseMs = o.baseMs; }

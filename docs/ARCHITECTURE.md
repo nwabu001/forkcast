@@ -46,12 +46,12 @@ Each fork is a pure "hands" computer. The orchestrator holds the model conversat
 |---|---|---|
 | OpenRouter or Google Gemini | Agent loops and judge | name prefix `forkcast` exactly (only the orchestrator) |
 | GitHub | List repos/issues, read issue text, download tarball, create blobs/tree/commit/ref, open PR, comment | name prefix `forkcast` |
-| Custom API "sprites-api" | Wraps `https://api.sprites.dev` with a **scoped Sprites token** (`name_prefix: "fc-"`, `max_sprites: 80`, actions as in HANDOVER.md, a ttl) | name prefix `forkcast` |
+| Custom API "sprites-api" | Wraps `https://api.sprites.dev` with a **scoped Sprites token** (`name_prefix: "fc-"`, `max_sprites: 80`, a ttl) | name prefix `forkcast` |
 | Optional: Pinecone, Deepgram, Box, Slack | Partner add-ons | name prefix `forkcast` |
 
 The orchestrator discovers connection ids at start-up with `GET http://sprite.internal/v1/gateway/list` and caches `gateway_base_url` per provider. Nothing is hard-coded except provider names.
 
-**Fallback** if the Custom API connector can't wrap the Sprites API: put the same scoped child token in `SPRITES_TOKEN` on the orchestrator only. The README must then say so honestly. Check this first on Dec 26 (BUILD-PLAN Day 1).
+**Fallback** if the Custom API connector can't wrap the Sprites API: put the same scoped child token in `SPRITES_TOKEN` on the orchestrator only. The README must then say so honestly.
 
 ## Run lifecycle (state machine)
 `queued → preparing → reproducing → checkpointing → forking → racing → verifying → judging → ready → shipped | failed | cancelled`
@@ -127,7 +127,7 @@ demo/forkcast-demo-shop   sample repository with three seeded bugs
 sprite/               setup.sh, spike.sh
 test/                 Vitest: engine e2e, http, evidence, units, remote driver
 qa/                   test-gate results and screenshots; qa/tools scripts
-deck/ media/          slides (PDF + PNG) and the demo video draft
+deck/                 slides (PDF + PNG)
 ```
 
 Differences from the plan: no Hono/React Router split by package (one package); SQLite is Node's built-in `node:sqlite`; the dashboard uses CSS animation instead of Framer Motion; the watcher runs inside the engine process (while the Sprite is awake) instead of a scheduled Automation.
