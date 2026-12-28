@@ -144,7 +144,7 @@ export function NewForecast() {
               <Row k="Strategies" v={String(picked.length)} />
               <Row k="Ship" v={shipMode === 'ask' ? 'Ask me' : 'Draft PR'} />
             </dl>
-            <div className="mt-4 pt-4 border-t border-line text-[12.5px] text-muted">{meta.data?.free ? <>At most <span className="text-text font-medium tnum">{maxRequests} model requests</span>, on a free model. Free accounts have a daily limit, so Forkcast stops early if it runs out.</> : <>Spending cap: about <span className="text-text font-medium tnum">{usd(cap)}</span> in model tokens if every future uses its whole budget. Most forecasts use a small part of it.</>}</div>
+            <div className="mt-4 pt-4 border-t border-line text-[12.5px] text-muted">{!meta.data ? 'Checking the model and its limits…' : meta.data.free ? <>At most <span className="text-text font-medium tnum">{maxRequests} model requests</span>, on a free model. Free accounts have a daily limit, so Forkcast stops early if it runs out.</> : <>Spending cap: about <span className="text-text font-medium tnum">{usd(cap)}</span> in model tokens if every future uses its whole budget. Most forecasts use a small part of it.</>}</div>
             <Button variant="primary" size="lg" className="w-full mt-4" onClick={submit} loading={submitting} icon={<IconPlay size={15} />}>Start forecast</Button>
           </Card>
           <p className="text-[12px] text-muted px-1">Futures have no API keys and no network beyond package registries. Forkcast never merges and never pushes to your default branch.</p>
