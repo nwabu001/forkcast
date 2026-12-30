@@ -3,15 +3,14 @@
 <p align="center"><b>Every bug, fixed in forked futures. Merge the one that passes.</b></p>
 
 <p align="center">
+  <a href="https://forkcast-replay.pages.dev/s/seoxtgifxzw4rn32h">Live replay</a> ·
   <a href="deck/forkcast-deck.pdf">Slides</a> ·
   Built for <a href="https://fly.io/hackmas/">Fly.io Hack-mas 2026</a>
 </p>
 
-![Forkcast forecast view: three futures branch from one checkpoint, all pass, and the root-cause fix wins](qa/screenshots/turns-desktop-dark.png)
+[![A real forecast: three futures branch from one checkpoint, all three pass, and the minimal patch wins with 94 points](qa/screenshots/real-forecast-dark.png)](https://forkcast-replay.pages.dev/s/seoxtgifxzw4rn32h)
 
-<sub>A local test run with the scripted model, labelled as such on screen.</sub>
-
-> **Status, Dec 28:** complete and tested end to end locally, with the Sprites API and models simulated. The first run on real Sprites with a real model is next; its replay and video will be linked here.
+**Watch it for real:** Forkcast took [this issue](https://github.com/nwabu001/forkcast-demo-shop/issues/1), tried three fixes on Fly.io Sprites in 3 minutes 8 seconds, and opened [this pull request](https://github.com/nwabu001/forkcast-demo-shop/pull/2). All three passed; the judge picked the smallest. It used 21 requests to a free Gemini model. **[Replay the forecast →](https://forkcast-replay.pages.dev/s/seoxtgifxzw4rn32h)**
 
 **Forkcast is an agent for Fly.io Sprites that fixes one bug several ways, each from the same checkpoint.** It reproduces the failure on a Sprite, checkpoints the whole computer, forks it into futures that each try a different strategy against the project's real test suite, and opens a pull request with the winner and the evidence. The futures hold no keys at all: the model, GitHub and Box are reached only by Forkcast's own Sprite, through Sprites connectors.
 
