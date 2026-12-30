@@ -55,7 +55,7 @@ The dashboard is dark-first (engineers live in dark mode) with a full light them
    - Winner panel: diff (unified view), evidence (test output), "Open pull request" (primary) / "View PR" once shipped, "Copy share link".
 4. **Repositories** – watched repos with detected commands (editable), golden checkpoint status (age, commit), "Re-prepare".
 5. **Strategies** – cards with name, one-line intent, model, temperature, toggle, edit prompt (monospace editor).
-6. **Connectors** – one row per connector from the gateway list: status dot, what Forkcast uses it for, access policy hint, "Set up" link to Fly dashboard when missing. A banner states "No keys live on any Sprite."
+6. **Connectors** – one row per connector from the gateway list: status dot, what Forkcast uses it for, access policy hint, "Set up" link to Fly dashboard when missing. A banner states "Futures hold no keys."
 7. **Settings** – budgets, ship mode, label name, polling interval, public share pages on/off.
 8. **Share page** – read-only replay of a forecast with the animated timeline, scorecard and PR link. OG image per forecast.
 9. **Empty, loading, error states** for every page; skeletons, not spinners. Toasts for actions. Keyboard: `N` opens a new forecast; drawers close with Escape; every control is reachable with Tab.

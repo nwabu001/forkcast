@@ -24,7 +24,6 @@ const MODEL_CONNECTOR: Record<ModelKind, { provider: string; label: string }> = 
 };
 const CONNECTOR_PURPOSE: Record<string, { label: string; purpose: string; required: boolean }> = {
   github: { label: 'GitHub', purpose: 'Reads issues and code, opens pull requests and comments.', required: true },
-  'sprites-api': { label: 'Sprites API (Custom API)', purpose: 'Creates, checkpoints, forks and removes the futures, with a token that only reaches Sprites named fc-*.', required: true },
   box: { label: 'Box', purpose: 'Gives futures your team\'s specs and archives every Forecast report.', required: false },
 };
 
@@ -283,16 +282,14 @@ export function adminApp(app: App, watcher?: Watcher) {
     const wanted = { [model.provider]: { label: model.label, purpose: 'The model behind every future and the judge, called with your own key.', required: true }, ...CONNECTOR_PURPOSE };
     const rows = Object.entries(wanted).map(([p, about]) => {
       const hit = list.ok ? findConnection(list.l, p) : undefined;
-      let configured = Boolean(hit?.configured);
-      if (p === 'sprites-api' && app.driver.kind === 'local') configured = true;
-      const note = p === 'sprites-api' && app.driver.kind === 'local' ? 'Local mode: folders stand in for Sprites.'
-        : p === model.provider && app.model.simulated ? 'Simulated model in use, so this isn’t called.'
+      const configured = Boolean(hit?.configured);
+      const note = p === model.provider && app.model.simulated ? 'Simulated model in use, so this isn’t called.'
         : p === model.provider && app.model.free ? `Uses ${app.model.label}, which costs nothing within the provider's daily limit.`
         : p === 'github' && !configured && app.cfg.driver === 'local' ? 'Local mode without GITHUB_TOKEN: public repositories can be read, but no pull requests can be opened.' : null;
       return { provider: p, ...about, configured, setupUrl: hit?.setupUrl ?? null, note };
     });
     const others = list.ok ? list.l.filter((x) => x.configured && !rows.some((r) => r.provider === x.provider || r.provider === x.name)).map((x) => ({ provider: x.provider, label: x.name ?? x.provider })) : [];
-    return c.json({ gateway: list.ok ? 'ok' : 'unreachable', gatewayError: list.ok ? null : list.error, viaGateway: app.cfg.driver === 'sprites', tokenFallback: app.cfg.driver === 'sprites' && Boolean(app.cfg.spritesToken), rows, others });
+    return c.json({ gateway: list.ok ? 'ok' : 'unreachable', gatewayError: list.ok ? null : list.error, viaGateway: app.cfg.driver === 'sprites', spritesToken: Boolean(app.cfg.spritesToken), rows, others });
   });
 
   shareRoutes(app, h);

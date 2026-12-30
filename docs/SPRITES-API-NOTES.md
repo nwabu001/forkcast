@@ -2,7 +2,7 @@
 
 Source: Fly.io's Sprites 2 docs and the OpenAPI description for `2026-12-01`, read on Dec 27, 2026. New organisations start on Sprites 2. **These calls were checked against the docs and unit tests, not yet against the live API.** Run `sprite/spike.sh` inside the `forkcast` Sprite first and correct anything below that differs.
 
-All calls send `Sprites-Api-Version: 2026-12-01`. Through the Custom API connector the base is `<gateway_base_url of sprites-api>` + `FORKCAST_SPRITES_PATH_PREFIX` (default `/v1`). With the fallback token it is `https://api.sprites.dev/v1` with `Authorization: Bearer $SPRITES_TOKEN`.
+All calls go to `https://api.sprites.dev/v1` with `Sprites-Api-Version: 2026-12-01` and the scoped token. A Custom API connector can't be used here: the gateway answers `403 blocked: base URL targets the Sprites API itself`.
 
 | Step | Call | Code |
 |---|---|---|
@@ -22,6 +22,6 @@ All calls send `Sprites-Api-Version: 2026-12-01`. Through the Custom API connect
 `429` and `503` are retried after `Retry-After`. A command that may already have started is never sent twice.
 
 To confirm in the spike:
-1. A Custom API connector can wrap `https://api.sprites.dev` from a Sprites 2 Sprite, and whether its base already ends in `/v1` (then set `FORKCAST_SPRITES_PATH_PREFIX=`). If it can't, use the `SPRITES_TOKEN` fallback and say so in the README.
+1. ~~A Custom API connector can wrap the Sprites API.~~ It can't (Dec 30).
 2. The path behind the OpenRouter connector. `server/model/openrouter.ts` finds it with `GET /models`; `FORKCAST_OPENROUTER_PREFIX` overrides it.
 3. That connectors, forks and network policies all work on the Free plan. The docs don't list them as excluded.

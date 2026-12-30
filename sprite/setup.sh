@@ -6,10 +6,13 @@
 #   share → :8081, public read-only share pages. Every visit wakes the Sprite and uses credit, so on a free plan
 #           publish a static replay instead: npm run forkcast -- export <id> --out replay
 # Model: FORKCAST_MODEL=openrouter (default) or gemini, and optionally FORKCAST_MODEL_ID.
-# No API key is needed here: the model, GitHub and the Sprites API are reached through Sprites connectors.
+# The model and GitHub are reached through Sprites connectors, so their keys aren't here. Save the limited Sprites token first,
+# with sprite/set-token.ps1 on your own computer.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 APP_DIR="$(pwd)"
+TOKEN_FILE="${SPRITES_TOKEN_FILE:-$HOME/.forkcast/sprites-token}"
+[ -r "$TOKEN_FILE" ] || { echo "No Sprites token at $TOKEN_FILE. Run sprite/set-token.ps1 on your computer first."; exit 1; }
 
 need_node() { command -v node >/dev/null && node -e 'process.exit(+process.versions.node.split(".")[0] >= 22 && +process.versions.node.split(".")[1] >= 18 || +process.versions.node.split(".")[0] > 22 ? 0 : 1)'; }
 if ! need_node; then
@@ -36,7 +39,7 @@ fi
 
 sprite-env service register http --port 8080 --protocol http --restart always --cwd "$APP_DIR" \
   --env FORKCAST_DRIVER=sprites "${MODEL_ENV[@]}" --env FORKCAST_DATA="$APP_DIR/.data" \
-  --env FORKCAST_ROLE=engine --env PORT=8080 --env FORKCAST_PUBLIC_URL="$PUBLIC_URL" \
+  --env SPRITES_TOKEN_FILE="$TOKEN_FILE" --env FORKCAST_ROLE=engine --env PORT=8080 --env FORKCAST_PUBLIC_URL="$PUBLIC_URL" \
   --description "Forkcast dashboard and engine" -- node server/index.ts
 
 if [ "${FORKCAST_SHARE_SERVICE:-0}" = 1 ]; then

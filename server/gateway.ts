@@ -4,7 +4,7 @@ import { HttpError, retry } from './util.ts';
 /**
  * Sprites connectors. Inside a Sprite, every outside service is called through
  * http://sprite.internal/v1/gateway/<provider>/<connection_id>/<path>. The gateway checks the Sprite's
- * identity and attaches the stored credential, so no key ever lives on the Sprite.
+ * identity and attaches the stored credential, so none of those keys is on the Sprite.
  */
 export interface Connection {
   provider: string;
@@ -44,10 +44,9 @@ function parseList(json: unknown): Connection[] {
   return out;
 }
 
-/** The connection that serves a provider. A Custom API connector is known by the name the user gave it. */
+/** The connection that serves a provider, preferring one that is set up. */
 export function findConnection(list: Connection[], provider: string): Connection | undefined {
-  const isSpritesApi = (c: Connection) => c.provider === 'custom_api' && /sprites/i.test(c.name ?? '');
-  const hits = list.filter((c) => c.provider === provider || c.name === provider || (provider === 'sprites-api' && isSpritesApi(c)));
+  const hits = list.filter((c) => c.provider === provider || c.name === provider);
   return hits.find((c) => c.configured && c.baseUrl) ?? hits[0];
 }
 
@@ -99,7 +98,6 @@ export class DirectGateway implements Gateway {
       gemini: this.cfg.geminiKey ? { base: 'https://generativelanguage.googleapis.com', headers: { 'x-goog-api-key': this.cfg.geminiKey } } : undefined,
       anthropic: this.cfg.anthropicKey ? { base: 'https://api.anthropic.com', headers: { 'x-api-key': this.cfg.anthropicKey } } : undefined,
       github: { base: 'https://api.github.com', headers: this.cfg.githubToken ? { authorization: `Bearer ${this.cfg.githubToken}` } : {} },
-      'sprites-api': this.cfg.spritesToken ? { base: this.cfg.spritesApi.replace(/\/v1$/, ''), headers: { authorization: `Bearer ${this.cfg.spritesToken}` } } : undefined,
     };
   }
   async list(): Promise<Connection[]> {

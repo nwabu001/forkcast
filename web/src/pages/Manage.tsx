@@ -110,16 +110,17 @@ export function Connectors() {
   const { data, error, loading, reload } = useFetch<ConnectorsData>('/api/connectors');
   return (
     <>
-      <PageHeader title="Connectors" subtitle={data && !data.viaGateway ? 'On Fly.io, Forkcast reaches every outside service through Sprites connectors. In local mode it calls them directly.' : 'Forkcast reaches every outside service through Sprites connectors. The gateway attaches each key, so none is stored on a Sprite.'}
+      <PageHeader title="Connectors" subtitle={data && !data.viaGateway ? 'On Fly.io, Forkcast calls the model and GitHub through Sprites connectors. In local mode it calls them directly.' : 'Forkcast calls the model and GitHub through Sprites connectors. The gateway attaches each key, so neither is stored on a Sprite.'}
         actions={<Button size="sm" onClick={reload} icon={<IconRefresh size={14} />}>Check again</Button>} />
       <Card className="p-4 mb-5 flex items-start gap-3 border-green/30">
         <span className="text-green mt-0.5"><IconShield size={20} /></span>
-        <div className="text-[13.5px]"><p className="font-semibold">{data?.tokenFallback ? 'Futures hold no keys.' : data && !data.viaGateway ? 'On Fly.io, no keys live on any Sprite.' : 'No keys live on any Sprite.'}</p><p className="text-text-2 mt-0.5">{data?.tokenFallback ? 'The model and GitHub are called through the Fly.io gateway. The Forkcast Sprite itself holds one limited token, which can only manage Sprites named fc-*.' : 'The model, GitHub and the Sprites API itself are called through the Fly.io gateway.'} Futures get no connector access at all, and their network is limited to package registries.</p></div>
+        <div className="text-[13.5px]"><p className="font-semibold">Futures hold no keys.</p><p className="text-text-2 mt-0.5">They get no connector access at all, and their network is limited to package registries. {data && !data.viaGateway ? 'On Fly.io, only Forkcast’s own Sprite' : 'Only Forkcast’s own Sprite'} can use the connectors. It also holds one limited token, which can only manage Sprites named fc-* and expires on its own.</p></div>
       </Card>
       {error && <ErrorState error={error} onRetry={reload} />}
       {data?.gateway === 'unreachable' && <div className="mb-4"><ErrorState error={{ message: `The Sprites gateway didn't answer: ${data.gatewayError ?? 'unknown error'}. Connectors only work from inside a running Sprite.` }} onRetry={reload} /></div>}
+      {data?.viaGateway && !data.spritesToken && <div className="mb-4"><ErrorState error={{ message: 'Forkcast has no Sprites token, so it can’t create futures. Save one with sprite/set-token.ps1, then run sprite/setup.sh again.' }} onRetry={reload} /></div>}
       <Card className="overflow-hidden">
-        {loading && !data ? <div className="p-5 space-y-4">{[0, 1, 2, 3].map((i) => <Skeleton key={i} className="h-12" />)}</div> : (
+        {loading && !data ? <div className="p-5 space-y-4">{[0, 1, 2].map((i) => <Skeleton key={i} className="h-12" />)}</div> : (
           <ul className="divide-y divide-line">
             {data?.rows.map((r) => (
               <li key={r.provider} className="px-5 py-4 flex flex-wrap items-center gap-4">

@@ -54,7 +54,6 @@ describe('HTTP API', () => {
 
   it('lists connectors with what each is for', async () => {
     const c = await (await admin.request('/api/connectors')).json() as { rows: { provider: string; configured: boolean }[] };
-    expect(c.rows.map((r) => r.provider)).toEqual(['openrouter', 'github', 'sprites-api', 'box']);
-    expect(c.rows.find((r) => r.provider === 'sprites-api')!.configured).toBe(true);
+    expect(c.rows.map((r) => r.provider)).toEqual(['openrouter', 'github', 'box']);
   });
 });

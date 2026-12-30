@@ -1,6 +1,5 @@
 import type { ExecOptions, ExecResult, SpriteDriver } from './driver.ts';
 import type { Config } from '../config.ts';
-import type { Gateway } from '../gateway.ts';
 import { HttpError, id, retry, retryAfterMs, shellQuote, sleep } from '../util.ts';
 
 const HOME = '/home/sprite';
@@ -10,25 +9,22 @@ type Event = Record<string, unknown>;
 
 /**
  * Real Fly.io Sprites, through the Sprites REST API (version 2026-12-01, Sprites 2).
- * Preferred path: the "sprites-api" Custom API connector, which holds a scoped Sprites token outside the Sprite.
- * Fallback: SPRITES_TOKEN on the orchestrator (a scoped child token, name prefix "fc-").
+ * Connectors can't wrap the Sprites API itself (Fly.io refuses it), so the orchestrator holds one scoped token, as Fly.io's
+ * docs advise for agents: name prefix "fc-", a limited number of Sprites, and an expiry date. Futures never see it.
  */
 export class RemoteDriver implements SpriteDriver {
   readonly kind = 'sprites' as const;
   /** How often to check that a deleted Sprite is gone. Tests make it shorter. */
   pollMs = 1000;
-  private cfg: Config; private gw: Gateway;
-  constructor(cfg: Config, gw: Gateway) { this.cfg = cfg; this.gw = gw; }
+  private cfg: Config; private send: typeof fetch;
+  constructor(cfg: Config, send: typeof fetch = fetch) { this.cfg = cfg; this.send = send; }
 
   private async call(method: string, p: string, body?: string | Blob, headers: Record<string, string> = {}, timeoutMs = 120_000, signal?: AbortSignal): Promise<Response> {
-    const h: Record<string, string> = { 'Sprites-Api-Version': this.cfg.apiVersion, ...headers };
-    const init = { method, body, headers: h, signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(timeoutMs)]) : AbortSignal.timeout(timeoutMs) };
-    const prefix = process.env.FORKCAST_SPRITES_PATH_PREFIX ?? '/v1';
-    if (this.cfg.spritesToken) {
-      h.authorization = `Bearer ${this.cfg.spritesToken}`;
-      return fetch(this.cfg.spritesApi + p, init);
-    }
-    return this.gw.fetch('sprites-api', prefix + p, init);
+    if (!this.cfg.spritesToken) throw new Error('Forkcast has no Sprites token, so it can’t create futures. Save one with sprite/set-token.ps1, then run sprite/setup.sh again.');
+    return this.send(this.cfg.spritesApi + p, {
+      method, body, headers: { 'Sprites-Api-Version': this.cfg.apiVersion, authorization: `Bearer ${this.cfg.spritesToken}`, ...headers },
+      signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(timeoutMs)]) : AbortSignal.timeout(timeoutMs),
+    });
   }
 
   private async fail(r: Response, what: string): Promise<never> {

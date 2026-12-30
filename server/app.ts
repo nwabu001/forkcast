@@ -25,7 +25,7 @@ export function createApp(o: AppOverrides = {}): App {
   seed(db);
   const bus = new Bus(db);
   const gw = o.gw ?? makeGateway(cfg);
-  const driver = o.driver ?? (cfg.driver === 'sprites' ? new RemoteDriver(cfg, gw) : new LocalDriver(cfg.dataDir));
+  const driver = o.driver ?? (cfg.driver === 'sprites' ? new RemoteDriver(cfg) : new LocalDriver(cfg.dataDir));
   const model = o.model ?? makeModel(cfg, gw);
   const github = new GitHub(gw);
   const box = new Box(gw);

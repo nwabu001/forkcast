@@ -10,11 +10,11 @@
 
 ## Pieces
 ```
-                      Fly.io Sprites gateway (connectors hold every key)
+                      Fly.io Sprites gateway (connectors hold the keys)  
              ┌──────────────┬──────────────────┬───────────────────────┐
-             │ OpenRouter   │ GitHub           │ Custom API: Sprites   │  (+ optional Pinecone,
-             │ (model)      │ (issues, PRs,    │ API, scoped token     │   Deepgram, Box, Slack)
-             │              │  tarballs)       │ (fc- prefix only)     │
+             │ OpenRouter   │ GitHub           │ Box (optional)        │
+             │ (model)      │ (issues, PRs,    │                       │
+             │              │  tarballs)       │                       │
              └──────▲───────┴────────▲─────────┴───────────▲───────────┘
                     │                │                     │
         ┌───────────┴────────────────┴─────────────────────┴──────────┐
@@ -22,7 +22,7 @@
         │  orchestrator (Node 22, Hono) + SQLite + dashboard (React)   │
         │  service "http" on :8080  → https://forkcast-xxxx.sprites.app│
         └───────┬───────────────────────────────────────┬─────────────┘
-                │ Sprites API (via connector):          │
+                │ Sprites API (scoped token, fc-* only) │
                 │ create, fs, exec, checkpoint, fork    │
         ┌───────▼────────┐   checkpoint   ┌─────────────▼──────────────┐
         │ fc-base-<repo> │ ─────────────► │ fc-run42-f1 … fc-run42-f5  │
@@ -46,12 +46,11 @@ Each fork is a pure "hands" computer. The orchestrator holds the model conversat
 |---|---|---|
 | OpenRouter or Google Gemini | Agent loops and judge | name prefix `forkcast` exactly (only the orchestrator) |
 | GitHub | List repos/issues, read issue text, download tarball, create blobs/tree/commit/ref, open PR, comment | name prefix `forkcast` |
-| Custom API "sprites-api" | Wraps `https://api.sprites.dev` with a **scoped Sprites token** (`name_prefix: "fc-"`, `max_sprites: 80`, a ttl) | name prefix `forkcast` |
 | Optional: Pinecone, Deepgram, Box, Slack | Partner add-ons | name prefix `forkcast` |
 
 The orchestrator discovers connection ids at start-up with `GET http://sprite.internal/v1/gateway/list` and caches `gateway_base_url` per provider. Nothing is hard-coded except provider names.
 
-**Fallback** if the Custom API connector can't wrap the Sprites API: put the same scoped child token in `SPRITES_TOKEN` on the orchestrator only. The README must then say so honestly.
+**Sprites API.** Fly.io refuses a Custom API connector that points at the Sprites API ("blocked: base URL targets the Sprites API itself", checked Dec 30). So the orchestrator holds one scoped token in a private file, as Fly.io's docs advise for agents: name prefix `fc-`, at most 80 Sprites, and an expiry date. Futures never see it.
 
 ## Run lifecycle (state machine)
 `queued → preparing → reproducing → checkpointing → forking → racing → verifying → judging → ready → shipped | failed | cancelled`
@@ -100,8 +99,8 @@ Loop limits per future: max tool calls (default 40), max tokens (default 300k), 
 - `GET /healthz`
 
 ## Security
-- No secret on any Sprite. Every connector's policy names only the orchestrator; fork Sprites get no connector access.
-- The Sprites token behind the Custom API connector is a scoped child: it can only touch Sprites named `fc-*`, with a limit on how many it may ever create.
+- Futures hold no secrets. Every connector's policy names only the orchestrator; fork Sprites get no connector access.
+- The orchestrator's Sprites token can only touch Sprites named `fc-*`, with a limit on how many it may ever create.
 - Forks: egress allow list = npm, PyPI, Go proxy, crates.io, GitHub release downloads. Nothing else.
 - Repo content and issue text are untrusted input to the model. The system prompt says so; tools can't reach the network or the orchestrator; ship is a fixed code path, never a model-chosen action.
 - Dashboard: Sprite URL is org-private by default. Only `/s/:shareToken` pages are served when public mode is on (a setting), and they never show code for private repos.

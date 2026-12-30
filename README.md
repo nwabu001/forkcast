@@ -13,7 +13,7 @@
 
 > **Status, Dec 28:** complete and tested end to end locally, with the Sprites API and models simulated. The first run on real Sprites with a real model is next; its replay and video will be linked here.
 
-**Forkcast is an agent for Fly.io Sprites that fixes one bug several ways, each from the same checkpoint.** It reproduces the failure on a Sprite, checkpoints the whole computer, forks it into futures that each try a different strategy against the project's real test suite, and opens a pull request with the winner and the evidence. No API key ever lives on a Sprite: the model, GitHub, Box and the Sprites API itself are reached through Sprites connectors.
+**Forkcast is an agent for Fly.io Sprites that fixes one bug several ways, each from the same checkpoint.** It reproduces the failure on a Sprite, checkpoints the whole computer, forks it into futures that each try a different strategy against the project's real test suite, and opens a pull request with the winner and the evidence. The futures hold no keys at all: the model, GitHub and Box are reached only by Forkcast's own Sprite, through Sprites connectors.
 
 ## Why
 
@@ -41,7 +41,7 @@ This entry runs without paying for anything, and says so where it matters:
 | Sprites feature | Where Forkcast uses it |
 |---|---|
 | Checkpoints and forks | The core idea: one reproduced bug, identical computers for every attempt (`server/engine.ts`, `server/sprites/remote.ts`) |
-| **Connectors** | OpenRouter or Google Gemini (model and judge), GitHub (issues, code, pull requests), a Custom API connector holding a scoped Sprites token (creates, forks and removes futures; it can only touch Sprites named `fc-*`), Box (team docs in, reports out) |
+| **Connectors** | OpenRouter or Google Gemini (model and judge), GitHub (issues, code, pull requests), Box (team docs in, reports out) |
 | Network policies | Set once on the base after installing, and inherited by every fork: futures can only reach package registries (`server/sprites/remote.ts`) |
 | Services and URLs | `http` serves the private dashboard; an optional `share` service serves read-only replays |
 | Keep-awake leases | Held only while a forecast runs, so the Sprite can sleep the rest of the time (`server/sprites/awake.ts`) |
@@ -68,9 +68,10 @@ npm run forkcast -- export <id> --out replay   # a finished forecast as a static
 ### On a Sprite
 
 1. In the Fly.io dashboard, open Sprites → Tokens and create a token limited to the name prefix `fc-`, at most 80 Sprites, with an expiry date.
-2. Under Connectors, add three, each limited to the Sprite name prefix `forkcast`: **OpenRouter** or **Google Gemini** with your own key, **GitHub**, and a **Custom API** named `sprites-api` with base URL `https://api.sprites.dev`, header prefix `Bearer` and the token from step 1.
+2. Under Connectors, add **GitHub**, and **OpenRouter** or **Google Gemini** with your own key. Limit each to the Sprite name prefix `forkcast`.
 3. Create the Sprite: `fly sprites create --skip-console forkcast`, then cap its spending: `fly sprites spend-limit set forkcast 0.70`.
-4. Inside it (`fly sprites console -s forkcast`), clone this repository and run `bash sprite/spike.sh` to check the connectors, then `bash sprite/setup.sh`. For Gemini, put `FORKCAST_MODEL=gemini` before the second command.
+4. On your computer, run `sprite/set-token.ps1` and paste the token. It goes to one private file on that Sprite.
+5. Inside it (`fly sprites console -s forkcast`), clone this repository and run `bash sprite/spike.sh` to check the connectors and forks, then `bash sprite/setup.sh`. For Gemini, put `FORKCAST_MODEL=gemini` before the second command.
 
 ## Use it
 
@@ -80,8 +81,8 @@ npm run forkcast -- export <id> --out replay   # a finished forecast as a static
 
 ## Safety
 
-- No secret on any Sprite; every connector's access policy names only the `forkcast` Sprite.
-- The Sprites token behind the Custom API connector is a scoped child token: name prefix `fc-`, a limited number of creations, and an expiry date.
+- Model, GitHub and Box keys stay in Sprites connectors, and every connector's access policy names only the `forkcast` Sprite.
+- Futures hold no secrets. The `forkcast` Sprite holds one, because Fly.io doesn't let a connector wrap its own Sprites API: a token limited to Sprites named `fc-*`, with a cap on how many it may create and an expiry date.
 - Repository and issue text are treated as untrusted input; shipping is a fixed code path, never a model decision.
 - Forkcast never merges and never pushes to a default branch.
 
@@ -97,7 +98,7 @@ server/        engine.ts (forecast pipeline), http.ts (API + share service), spr
                model/ (OpenRouter, Gemini, Claude, scripted), export.ts (static replay)
 web/           React dashboard (Vite, Tailwind)
 demo/          forkcast-demo-shop: the sample repository with three real bugs
-sprite/        setup.sh (deploy inside a Sprite), spike.sh (connector check)
+sprite/        set-token.ps1 (save the limited token), spike.sh (connector and fork check), setup.sh (deploy inside a Sprite)
 test/          Vitest suites
 qa/            test-gate results, screenshots at 375 and 1440 px, QA scripts
 deck/          slides

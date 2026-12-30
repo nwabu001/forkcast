@@ -1,3 +1,4 @@
+import fs from 'node:fs';
 import path from 'node:path';
 
 export type DriverKind = 'local' | 'sprites';
@@ -38,6 +39,11 @@ const DEFAULT_MODEL: Record<ModelKind, string> = {
 };
 const DEFAULT_FALLBACKS = 'z-ai/glm-5.3:free,nvidia/nemotron-3-ultra-550b-a55b:free';
 
+/** A secret kept in a private file, so it never shows in a service's settings or environment. */
+function readSecret(file?: string): string | undefined {
+  if (!file) return undefined;
+  try { return fs.readFileSync(file, 'utf8').trim() || undefined; } catch { throw new Error(`Can't read the Sprites token at ${file}. Save it with sprite/set-token.ps1.`); }
+}
 const list = (v: string) => v.split(',').map((s) => s.trim()).filter(Boolean);
 
 function defaultModel(env: NodeJS.ProcessEnv, driver: DriverKind): ModelKind {
@@ -69,7 +75,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     geminiKey: env.GEMINI_API_KEY || undefined,
     anthropicKey: env.ANTHROPIC_API_KEY || undefined,
     githubToken: env.GITHUB_TOKEN || undefined,
-    spritesToken: env.SPRITES_TOKEN || undefined,
+    spritesToken: env.SPRITES_TOKEN || readSecret(env.SPRITES_TOKEN_FILE),
     spritesApi: (env.SPRITES_API ?? 'https://api.sprites.dev/v1').replace(/\/$/, ''),
     gatewayLists: list(env.SPRITES_GATEWAY_LIST ?? 'http://sprite.internal/v1/gateway/list,https://api.sprites.dev/v1/gateway/list'),
     apiVersion: env.SPRITES_API_VERSION ?? '2026-12-01',

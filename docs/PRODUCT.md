@@ -19,7 +19,7 @@ Sprites can checkpoint a whole Linux computer in about a second and fork it into
 
 ## Why it's different
 - **Real computers, not sandboxed snippets.** Every attempt runs the project's actual test suite on a full Linux machine.
-- **Zero keys on any Sprite.** The model, GitHub and even the Sprites API itself are reached through connectors. The forks have no credentials at all and no network except package registries.
+- **Zero keys in the futures.** The model and GitHub are reached through connectors, by Forkcast's own Sprite only. The forks have no credentials at all and no network except package registries.
 - **Evidence over confidence.** The pull request shows test output from the fork that made the change, plus the alternatives that failed.
 - **Built on what only Sprites can do:** sub-second checkpoints, cheap forks, service URLs, connectors.
 

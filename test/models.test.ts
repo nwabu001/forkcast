@@ -138,11 +138,11 @@ describe('configuration', () => {
 
 describe('Sprites gateway', () => {
   afterEach(() => vi.unstubAllGlobals());
-  it('falls back to the second address and finds a custom connector by name', async () => {
+  it('falls back to the second address and finds a connector by name', async () => {
     const asked: string[] = [];
-    vi.stubGlobal('fetch', async (u: string) => { asked.push(u); return u.includes('internal') ? new Response('no', { status: 404 }) : Response.json({ connected: [{ provider: 'custom_api', name: 'My Sprites API', gateway_base_url: 'http://g/custom/' }] }); });
+    vi.stubGlobal('fetch', async (u: string) => { asked.push(u); return u.includes('internal') ? new Response('no', { status: 404 }) : Response.json({ connected: [{ provider: 'custom_api', name: 'team-api', gateway_base_url: 'http://g/custom/' }] }); });
     const gw = new SpritesGateway(loadConfig({ FORKCAST_DRIVER: 'sprites' }));
-    expect(await gw.base('sprites-api')).toBe('http://g/custom');
+    expect(await gw.base('team-api')).toBe('http://g/custom');
     expect(asked).toHaveLength(2);
     expect(findConnection([], 'gemini')).toBeUndefined();
   });

@@ -26,7 +26,7 @@ export interface Strategy { id: string; name: string; intent: string; prompt: st
 export interface Repo { id: number; full_name: string; source: string; default_branch: string | null; setup_cmd: string | null; test_cmd: string | null; repro_cmd: string | null; lint_cmd: string | null; watched: number; box_folder_id: string | null; private: number; description: string | null; runs: number; prepared_at: string | null; prepared_sha: string | null }
 export interface Settings { shipMode: 'ask' | 'auto'; defaultFutures: number; budget: Budget; watcherEnabled: boolean; label: string; pollMinutes: number; commentOnIssue: boolean; publicShare: boolean; boxArchive: boolean }
 export interface ConnectorRow { provider: string; label: string; purpose: string; required: boolean; configured: boolean; setupUrl: string | null; note: string | null }
-export interface Connectors { gateway: 'ok' | 'unreachable'; gatewayError: string | null; viaGateway: boolean; tokenFallback: boolean; rows: ConnectorRow[]; others: { provider: string; label: string }[] }
+export interface Connectors { gateway: 'ok' | 'unreachable'; gatewayError: string | null; viaGateway: boolean; spritesToken: boolean; rows: ConnectorRow[]; others: { provider: string; label: string }[] }
 export interface GhRepo { fullName: string; defaultBranch: string; private: boolean; url: string; description?: string }
 export interface GhIssue { number: number; title: string; body: string; url: string; labels: string[] }
 
