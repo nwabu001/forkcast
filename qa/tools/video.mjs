@@ -44,8 +44,8 @@ const lines = {
   ...(winner && { winner: [`The judge scores *evidence first*, then reviews the code. Winner: *${by(winner)}*.`, `The judge scores evidence first, then reviews the code. The winner is ${by(winner)}.`],
     evidence: ['The proof is the test output, *not the agent\'s word*.'],
     report: ['The report shows *every alternative*, and why it lost.'],
-    ...(run.prUrl && { pr: ['One click turned the winner into a *real pull request*, report included.'] }) }),
-  ...(connectors && { keys: [connectors.tokenFallback ? 'The model and GitHub are reached through *Sprites connectors*. The futures hold no keys.' : 'The model, GitHub and the Sprites API all go through *Sprites connectors*. *No key touches a Sprite.*'] }),
+    ...(run.prUrl && { pr: ['Forkcast opened a *real pull request* with the winner, report included.'] }) }),
+  ...(connectors && { keys: ['The model and GitHub are reached through *Sprites connectors*. *The futures hold no keys.*'] }),
   end: ['', 'Forkcast. Merge the one that passes.'],
 };
 const spoken = ([shown, said]) => (said ?? shown).replaceAll('*', '').replaceAll('Fly.io', 'Fly dot I O').replaceAll('API', 'A.P.I.');
@@ -63,6 +63,12 @@ const voice = Object.fromEntries(Object.keys(lines).map((id) => [id, wav(path.jo
 // ---- Browser, pointer, captions ----
 const ctx = await chromium.launchPersistentContext(path.join(dir, 'profile'), { executablePath: process.env.CHROME_PATH || undefined, headless: true, viewport: null, colorScheme: 'dark',
   args: ['--force-device-scale-factor=1.5', '--window-size=1296,815', '--hide-scrollbars'] });
+// The replay page waits for its line: while __hold is set, its short timers queue up instead of running.
+await ctx.addInitScript(() => {
+  const later = window.setTimeout.bind(window); const held = []; let hold = location.pathname.startsWith('/s/');
+  window.setTimeout = (fn, ms, ...a) => later(() => (hold && ms >= 18 && ms <= 900 ? held.push(() => fn(...a)) : fn(...a)), ms);
+  window.__play = () => { hold = false; held.splice(0).forEach((f) => f()); };
+});
 await ctx.addInitScript((stamp) => {
   if (window !== top) return;
   const add = () => {
@@ -74,6 +80,8 @@ await ctx.addInitScript((stamp) => {
   };
   document.readyState === 'loading' ? document.addEventListener('DOMContentLoaded', add) : add();
 }, rehearsal ? 'REHEARSAL · simulated model' : '');
+// The account's other repositories, which may be private, never appear on film.
+if (dash) await ctx.route('**/api/github/repos*', async (r) => { const res = await r.fetch(); const j = await res.json(); await r.fulfill({ response: res, json: { ...j, repos: (j.repos ?? []).filter((x) => x.fullName === run.repo) } }); });
 const p = ctx.pages()[0] ?? await ctx.newPage(); const wait = (ms) => p.waitForTimeout(ms);
 /** Starts a line's voice now, and waits until it ends. `least` keeps a scene up longer. */
 const say = async (id, least = 0) => { cues.push([id, Date.now() / 1000]); await wait(Math.max(least, voice[id].pcm.length / 2 / voice[id].rate * 1000 + 100)); };
@@ -82,6 +90,9 @@ const cap = async (id, least) => { const text = lines[id][0];
   await p.evaluate((t) => { const c = document.getElementById('fcv-cap'); if (!c) return; c.replaceChildren(...t.split('*').map((s, i) => { if (i % 2 === 0) return s; const b = document.createElement('b'); b.textContent = s; return b; })); }, text);
   await say(id, least);
 };
+/** Loads something off camera: the time it takes is cut from the film. */
+const cuts = []; const offCamera = async (load) => { const s = Date.now() / 1000; await load(); cuts.push([s, Date.now() / 1000]); };
+const cutTime = (t) => t - cuts.reduce((sum, [s, e]) => sum + Math.max(0, Math.min(t, e) - s), 0);
 let at = { x: 640, y: 330 };
 const glide = async (loc, click = true) => {
   await loc.scrollIntoViewIfNeeded(); const b = await loc.boundingBox(); const to = { x: b.x + Math.min(b.width / 2, 160), y: b.y + b.height / 2 };
@@ -101,13 +112,16 @@ await cdp.send('Page.startScreencast', { format: 'jpeg', quality: 93, maxWidth: 
 await card(`<div>${logo}<div style="font-size:80px;font-weight:650;margin-top:14px">forkcast</div><div style="font-size:31px;color:#C9D3E3;margin-top:8px">Every bug, fixed in forked futures.</div></div>`, 'title');
 await card('<div style="font-size:46px;font-weight:600;line-height:1.3;max-width:1000px">AI coding agents get <u>one shot</u> at a bug.<br>What if every attempt started from<br><i>the exact same computer</i>?</div>', 'problem');
 if (dash) {
-  await p.goto(`${dash}/new`); await p.getByRole('heading', { name: 'New forecast' }).waitFor(); await p.getByText('Checking the model').waitFor({ state: 'detached' });
+  await offCamera(async () => { await p.goto(`${dash}/new`); await p.getByRole('heading', { name: 'New forecast' }).waitFor(); await p.getByText('Checking the model').waitFor({ state: 'detached' }); if (!run.local) await p.getByRole('button', { name: run.repo }).waitFor(); await wait(300); });
   if (!run.local) { await glide(p.getByPlaceholder('owner/name')); await p.keyboard.type(run.repo, { delay: 35 }); }
-  await cap('bug'); await scrollTo(p.getByText('Number of futures').first(), 220);
+  const bug = cap('bug');
+  if (run.issueNumber) { const row = p.locator('#root').getByText(run.title, { exact: true }).first(); await row.waitFor(); await glide(row); }
+  await bug; await scrollTo(p.getByText('Number of futures').first(), 220);
   await cap('lanes');
 }
-await p.goto(`${site}/s/${token}`); await p.getByRole('button', { name: 'Skip replay' }).waitFor({ timeout: 15000 });
+await offCamera(async () => { await p.goto(`${site}/s/${token}`); await p.getByRole('button', { name: 'Skip replay' }).waitFor({ timeout: 15000 }); await wait(500); });
 await cap('replay');
+await p.evaluate(() => window.__play());
 await cap('checkpoint');
 await cap('forks');
 await cap('tests');
@@ -118,23 +132,26 @@ if (winner) {
   await cap('winner');
   await glide(p.getByRole('tab', { name: 'Evidence' })); await cap('evidence');
   await glide(p.getByRole('tab', { name: 'Forecast report' })); await cap('report');
-  if (run.prUrl) { await p.goto(run.prUrl); await wait(1200); await cap('pr'); }
+  if (run.prUrl) { await offCamera(async () => { await p.goto(run.prUrl); await wait(1500); }); await cap('pr'); }
 }
 if (dash) {
-  await p.goto(`${dash}/connectors`); await p.getByRole('heading', { name: 'Connectors' }).waitFor(); await wait(800);
+  await offCamera(async () => { await p.goto(`${dash}/connectors`); await p.getByText('Google Gemini').or(p.getByText('OpenRouter')).first().waitFor(); await wait(600); });
   await cap('keys'); }
 await card(`<div>${logo}<div style="font-size:64px;font-weight:650;margin-top:10px">Merge the one that passes.</div><div style="font-size:25px;color:#C9D3E3;margin-top:20px">${arg('code') ?? ''}</div><div style="font-size:21px;color:#8B98AD;margin-top:22px">Built on Fly.io Sprites and Sprites connectors</div></div>`, 'end'); await wait(900);
-const end = Date.now() / 1000; await cdp.send('Page.stopScreencast'); await ctx.close();
+const stop = Date.now() / 1000; await cdp.send('Page.stopScreencast'); await ctx.close();
+// Of the frames inside a cut, only the last one stays, as the first picture of the next scene.
+const film = frames.filter(([, t], i) => { const c = cuts.find(([s, e]) => t > s && t < e); return !c || !(frames[i + 1]?.[1] < c[1]); }).map(([f, t]) => [f, cutTime(t)]);
+const end = cutTime(stop); for (const c of cues) c[1] = cutTime(c[1]);
 
 // ---- Encode ----
 fs.mkdirSync(path.dirname(out), { recursive: true });
-fs.writeFileSync(path.join(dir, 'list.txt'), `${frames.map(([f, t], i) => `file '${path.basename(f)}'\nduration ${Math.max(0.001, (frames[i + 1]?.[1] ?? Math.max(end, t + 0.04)) - t).toFixed(4)}`).join('\n')}\nfile '${path.basename(frames.at(-1)[0])}'\n`);
+fs.writeFileSync(path.join(dir, 'list.txt'), `${film.map(([f, t], i) => `file '${path.basename(f)}'\nduration ${Math.max(0.001, (film[i + 1]?.[1] ?? Math.max(end, t + 0.04)) - t).toFixed(4)}`).join('\n')}\nfile '${path.basename(film.at(-1)[0])}'\n`);
 // Each line sits where its scene started, on the same clock as the frames. Then one steady gain to -16 LUFS, with peaks limited.
-const rate = voice.title.rate; const track = Buffer.alloc(Math.ceil((end - frames[0][1]) * rate) * 2);
-for (const [id, t] of cues) voice[id].pcm.copy(track, Math.max(0, Math.round((t - frames[0][1]) * rate)) * 2);
+const rate = voice.title.rate; const track = Buffer.alloc(Math.ceil((end - film[0][1]) * rate) * 2);
+for (const [id, t] of cues) voice[id].pcm.copy(track, Math.max(0, Math.round((t - film[0][1]) * rate)) * 2);
 fs.writeFileSync(path.join(dir, 'voice.pcm'), track); const pcm = ['-f', 's16le', '-ar', String(rate), '-ac', '1', '-i', 'voice.pcm'];
 const heard = Number(/"input_i"\s*:\s*"([-\d.]+)"/.exec(spawnSync('ffmpeg', [...pcm, '-af', 'loudnorm=print_format=json', '-f', 'null', '-'], { cwd: dir, encoding: 'utf8' }).stderr)?.[1]);
 if (!Number.isFinite(heard)) throw new Error('The narration came out silent.');
 execFileSync('ffmpeg', ['-v', 'error', '-y', '-f', 'concat', '-i', 'list.txt', ...pcm, '-af', `volume=${(-16 - heard).toFixed(1)}dB,aresample=192000,alimiter=limit=0.7:level=disabled`, '-ar', '48000', '-c:a', 'aac', '-b:a', '160k', '-vf', 'fps=30,scale=1920:-2,crop=1920:1080:0:0,format=yuv420p', '-c:v', 'libx264', '-crf', '18', '-preset', 'medium', '-movflags', '+faststart', path.resolve(`${out}.mp4`)], { cwd: dir });
 fs.rmSync(dir, { recursive: true, force: true });
-console.log(`${out}.mp4: ${Math.round(end - frames[0][1])} s, ${frames.length} frames, ${rehearsal ? 'REHEARSAL' : 'real forecast'}`);
+console.log(`${out}.mp4: ${Math.round(end - film[0][1])} s, ${film.length} frames, ${rehearsal ? 'REHEARSAL' : 'real forecast'}`);
