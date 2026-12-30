@@ -5,7 +5,7 @@ import { UserError } from './engine.ts';
 import { indexHtml, runDetail, runSummary, shareMeta, VERSION, WEB_DIST } from './http.ts';
 
 /** Things that look like credentials. A public page must never carry one, wherever it came from. */
-const SECRETS = /sk-or-v1-[\w-]{10,}|sk-ant-[\w-]{10,}|AIza[\w-]{30,}|gh[pousr]_\w{20,}|github_pat_\w{20,}|FlyV1 \S{20,}|-----BEGIN [A-Z ]*PRIVATE KEY-----/;
+const SECRETS = /sk-or-v1-[\w-]{10,}|sk-ant-[\w-]{10,}|AIza[\w-]{30,}|gh[pousr]_\w{20,}|github_pat_\w{20,}|FlyV1 \S{20,}|fm[12]_[\w+/=-]{20,}|-----BEGIN [A-Z ]*PRIVATE KEY-----/;
 
 const HEADERS = `/*
   X-Content-Type-Options: nosniff
