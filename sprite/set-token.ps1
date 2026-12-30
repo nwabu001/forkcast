@@ -4,9 +4,12 @@
 param([string]$Org = 'nsol', [string]$Sprite = 'forkcast')
 $ErrorActionPreference = 'Stop'
 $fly = Join-Path $HOME '.fly\bin\flyctl.exe'; if (-not (Test-Path $fly)) { $fly = 'fly' }
-$secret = Read-Host 'Paste the limited Sprites token, then press Enter (it stays hidden)' -AsSecureString
-$token = (New-Object System.Net.NetworkCredential('', $secret)).Password.Trim()
-if ($token -notmatch '^(FlyV1 )?fm2_') { Write-Host 'That does not look like a Sprites token: it should start with fm2_. Nothing was saved.'; exit 1 }
+while ($true) {
+  $secret = Read-Host 'Paste the limited Sprites token, then press Enter (it stays hidden)' -AsSecureString
+  $token = (New-Object System.Net.NetworkCredential('', $secret)).Password.Trim()
+  if ($token -match '^(FlyV1 )?fm2_') { break }
+  Write-Host 'That is not a Sprites token: a real one is long and starts with fm2_. Nothing was saved. Copy it again and retry, or press Ctrl+C to stop.'
+}
 $save = 'umask 077; mkdir -p ~/.forkcast; f=~/.forkcast/sprites-token; tr -d "\r\n" > $f; ' +
   'ask() { curl -s -m 30 -o /dev/null -w "%{http_code}" -H "Sprites-Api-Version: 2026-12-01" -H "Authorization: Bearer $(cat $f)" https://api.sprites.dev/v1/sprites$1; }; ' +
   'if [ "$(ask)" != 200 ]; then echo "Fly.io refused that token. Nothing was kept."; rm $f; exit 1; fi; ' +
