@@ -62,7 +62,7 @@ export class RemoteDriver implements SpriteDriver {
   }
 
   async create(name: string) {
-    await this.json('POST', '/sprites', { name, labels: ['forkcast'], wait_for_capacity: true }, `Creating sprite ${name}`);
+    await this.json('POST', '/sprites', { name, wait_for_capacity: true }, `Creating sprite ${name}`);
   }
 
   async exec(name: string, cmd: string, opts: ExecOptions = {}): Promise<ExecResult> {

@@ -9,7 +9,7 @@ All calls go to `https://api.sprites.dev/v1` with `Sprites-Api-Version: 2026-12-
 | Connectors | `GET http://sprite.internal/v1/gateway/list`, then the Sprites 1 address `https://api.sprites.dev/v1/gateway/list` | `SpritesGateway.list` |
 | Exists | `GET /sprites/{name}` (404 or status `deleting` = no) | `RemoteDriver.exists` |
 | List | `GET /sprites?prefix=fc-` | `list` |
-| Create | `POST /sprites` `{"name","labels":["forkcast"],"wait_for_capacity":true}` | `create` |
+| Create | `POST /sprites` `{"name","wait_for_capacity":true}` (no `labels`: a token with a name prefix may not set them) | `create` |
 | Exec | `POST /sprites/{name}/exec` `{"argv","timeout_ms","stream":false,"max_output_bytes"}` → one JSON event per line, ending in `exec` (`exit_status, stdout, stderr, truncated`) or `error` with HTTP 200. `exec_timeout` is returned as a failed command | `exec` |
 | Read file | No read endpoint in this version: `cat` through exec, up to 10 MB | `readFile` |
 | Write file | `PUT /sprites/{name}/fs/write?path=/tmp/…&mode=0644` (raw body, max 16 MiB, written as root), then `cat` into place as the sprite user | `writeFile` |

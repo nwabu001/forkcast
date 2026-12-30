@@ -89,6 +89,11 @@ describe('RemoteDriver', () => {
     expect(await d.readFile('fc-a', 'repo/a.js')).toBe('hello');
     expect(JSON.parse(calls.at(-1)!.body!).argv[2]).toContain("cat -- 'repo/a.js'");
   });
+  it('creates a Sprite without labels, which a token limited by name prefix may not set', async () => {
+    const { send, calls } = fakeApi(() => ({ status: 201, body: '{}' }));
+    await new RemoteDriver(cfg, send).create('fc-a');
+    expect(JSON.parse(calls[0].body!)).toEqual({ name: 'fc-a', wait_for_capacity: true });
+  });
   it('says what to do when there is no Sprites token, and reads one from a private file', async () => {
     await expect(new RemoteDriver({ ...cfg, spritesToken: undefined }).exists('fc-a')).rejects.toThrow(/no Sprites token/);
     const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'fc-token-')), 'token'); fs.writeFileSync(file, 'fm2_file\n');
